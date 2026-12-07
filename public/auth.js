@@ -210,18 +210,14 @@ function renderVerification(message = "Enter the verification code sent to your 
       </p>
 
       <form id="rc-auth-verify-form">
-        <input
-          id="rc-auth-code"
-          type="text"
-          inputmode="numeric"
-          autocomplete="one-time-code"
-          placeholder="000000"
-          maxlength="6"
-          minlength="6"
-          pattern="[0-9]{6}"
-          required
-        >
-
+     <input
+  id="rc-auth-code"
+  type="text"
+  inputmode="numeric"
+  autocomplete="one-time-code"
+  placeholder="Enter 6-digit code"
+  required
+>
         <button id="rc-auth-submit" type="submit">
           VERIFY EMAIL
         </button>
