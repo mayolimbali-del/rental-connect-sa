@@ -72,7 +72,9 @@ const styles = `
   margin-top: 12px;
 }
 #rc-auth-switch,
-#rc-auth-resend {
+#rc-auth-resend,
+#rc-auth-forgot,
+#rc-reset-back {
   background: transparent;
   color: #d6ad55;
   width: 100%;
@@ -184,6 +186,9 @@ function renderAuth(mode = "signin") {
           ? "New here? Create an account"
           : "Already registered? Sign in"}
       </button>
+            ${mode === "signin"
+        ? '<button id="rc-auth-forgot" type="button">Forgot password?</button>'
+        : ""}
     </div>
   `);
 
@@ -191,7 +196,13 @@ function renderAuth(mode = "signin") {
     .addEventListener("click", () => {
       renderAuth(currentMode === "signin" ? "signup" : "signin");
     });
+  const forgotButton = document.getElementById("rc-auth-forgot");
 
+  if (forgotButton) {
+    forgotButton.addEventListener("click", () => {
+      renderPasswordReset();
+    });
+  }
   document.getElementById("rc-auth-form")
     .addEventListener("submit", handleSubmit);
 }
@@ -333,7 +344,149 @@ async function handleVerification(event) {
     button.textContent = "VERIFY EMAIL";
   }
 }
+function renderPasswordReset() {
+  const overlay = createOverlay(`
+    <div id="rc-auth-box">
+      <button id="rc-auth-close" type="button" aria-label="Close">×</button>
 
+      <h2>RESET PASSWORD</h2>
+
+      <p>Enter your email, the verification code we send you, and your new password.</p>
+
+      <form id="rc-password-reset-form">
+        <input
+          id="rc-reset-email"
+          type="email"
+          placeholder="Email address"
+          value="${currentEmail}"
+          autocomplete="email"
+          required
+        >
+
+        <input
+          id="rc-reset-otp"
+          type="text"
+          placeholder="Six-digit email code"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          required
+        >
+
+        <input
+          id="rc-reset-password"
+          type="password"
+          placeholder="New password (minimum 8 characters)"
+          minlength="8"
+          required
+        >
+
+        <input
+          id="rc-reset-confirm"
+          type="password"
+          placeholder="Confirm new password"
+          minlength="8"
+          required
+        >
+
+        <button id="rc-reset-send" type="button">
+          SEND RESET CODE
+        </button>
+
+        <button id="rc-reset-submit" type="submit">
+          RESET PASSWORD
+        </button>
+      </form>
+
+      <div id="rc-auth-message" role="status"></div>
+
+      <button id="rc-reset-back" type="button">
+        Back to Sign In
+      </button>
+    </div>
+  `);
+
+  document.getElementById("rc-reset-back")
+    .addEventListener("click", () => renderAuth("signin"));
+
+  document.getElementById("rc-reset-send")
+    .addEventListener("click", sendPasswordResetCode);
+
+  document.getElementById("rc-password-reset-form")
+    .addEventListener("submit", handlePasswordReset);
+}
+async function sendPasswordResetCode() {
+  if (!auth) {
+    showMessage("Authentication is not configured. Please try again later.");
+    return;
+  }
+
+  const email = document.getElementById("rc-reset-email").value.trim();
+
+  if (!email) {
+    showMessage("Please enter your email address.");
+    return;
+  }
+
+  try {
+    const result = await auth.emailOtp.requestPasswordReset({ email });
+
+    if (result?.error) {
+      throw new Error(result.error.message || "Could not send reset code.");
+    }
+
+    currentEmail = email;
+    showMessage("If an account exists for this email, a password reset code will be sent.");
+  } catch (error) {
+    console.error("Password reset code error:", error);
+    showMessage(error.message || "Could not send reset code. Please try again.");
+  }
+}
+
+async function handlePasswordReset(event) {
+  event.preventDefault();
+
+  if (!auth) {
+    showMessage("Authentication is not configured. Please try again later.");
+    return;
+  }
+
+  const email = document.getElementById("rc-reset-email").value.trim();
+  const otp = document.getElementById("rc-reset-otp").value.trim();
+  const password = document.getElementById("rc-reset-password").value;
+  const confirmPassword = document.getElementById("rc-reset-confirm").value;
+
+  if (!email || !otp || !password || !confirmPassword) {
+    showMessage("Please complete all fields.");
+    return;
+  }
+
+  if (password.length < 8) {
+    showMessage("Your new password must contain at least 8 characters.");
+    return;
+  }
+
+  if (password !== confirmPassword) {
+    showMessage("The passwords do not match.");
+    return;
+  }
+
+  try {
+    const result = await auth.emailOtp.resetPassword({
+      email,
+      otp,
+      password
+    });
+
+    if (result?.error) {
+      throw new Error(result.error.message || "Password reset failed.");
+    }
+
+    showMessage("Your password has been changed successfully. Please sign in using your new password.");
+  } catch (error) {
+    console.error("Password reset error:", error);
+    showMessage(error.message || "Password reset failed. Please check your code and try again.");
+  }
+}
 async function handleSubmit(event) {
   event.preventDefault();
 
