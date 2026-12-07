@@ -4,10 +4,14 @@ import { createAuthClient } from "@neon/auth";
 const AUTH_URL = import.meta.env.VITE_NEON_AUTH_URL;
 
 if (!AUTH_URL) {
-  console.error("Neon Auth URL is missing. Check Render environment variables.");
+  console.error("Neon Auth URL is missing.");
 }
 
 const auth = AUTH_URL ? createAuthClient(AUTH_URL) : null;
+
+let currentMode = "signin";
+let currentEmail = "";
+let pendingPassword = "";
 
 const styles = `
 #rc-auth-overlay {
@@ -19,6 +23,7 @@ const styles = `
   align-items: center;
   justify-content: center;
   padding: 20px;
+  overflow-y: auto;
 }
 #rc-auth-box {
   background: #101b2d;
@@ -39,6 +44,7 @@ const styles = `
 #rc-auth-box p {
   color: #ddd;
   text-align: center;
+  line-height: 1.5;
 }
 #rc-auth-box input {
   box-sizing: border-box;
@@ -65,7 +71,8 @@ const styles = `
   color: #101010;
   margin-top: 12px;
 }
-#rc-auth-switch {
+#rc-auth-switch,
+#rc-auth-resend {
   background: transparent;
   color: #d6ad55;
   width: 100%;
@@ -80,17 +87,23 @@ const styles = `
   font-size: 25px;
 }
 #rc-auth-message {
-  min-height: 22px;
+  min-height: 35px;
+  margin-top: 12px;
   font-size: 14px;
+  line-height: 1.5;
   overflow-wrap: anywhere;
+  text-align: center;
+}
+#rc-auth-code {
+  text-align: center;
+  letter-spacing: 8px;
+  font-size: 24px !important;
 }
 `;
 
 const styleElement = document.createElement("style");
 styleElement.textContent = styles;
 document.head.appendChild(styleElement);
-
-let currentMode = "signin";
 
 function showMessage(message) {
   const element = document.getElementById("rc-auth-message");
@@ -101,19 +114,39 @@ function closeAuth() {
   document.getElementById("rc-auth-overlay")?.remove();
 }
 
-function renderAuth(mode = "signin") {
-  currentMode = mode;
+function createOverlay(content) {
   closeAuth();
 
   const overlay = document.createElement("div");
   overlay.id = "rc-auth-overlay";
+  overlay.innerHTML = content;
 
-  overlay.innerHTML = `
+  document.body.appendChild(overlay);
+
+  document.getElementById("rc-auth-close")
+    ?.addEventListener("click", closeAuth);
+
+  overlay.addEventListener("click", (event) => {
+    if (event.target === overlay) closeAuth();
+  });
+
+  return overlay;
+}
+
+function renderAuth(mode = "signin") {
+  currentMode = mode;
+
+  const overlay = createOverlay(`
     <div id="rc-auth-box">
       <button id="rc-auth-close" type="button" aria-label="Close">×</button>
 
       <h2>RENTAL CONNECT SA</h2>
-      <p>${mode === "signin" ? "Welcome back. Sign in to your account." : "Create your Rental Connect SA account."}</p>
+
+      <p>
+        ${mode === "signin"
+          ? "Welcome back. Sign in to your account."
+          : "Create your Rental Connect SA account."}
+      </p>
 
       <form id="rc-auth-form">
         ${
@@ -122,9 +155,22 @@ function renderAuth(mode = "signin") {
             : ""
         }
 
-        <input id="rc-auth-email" type="email" placeholder="Email address" autocomplete="email" required>
+        <input
+          id="rc-auth-email"
+          type="email"
+          placeholder="Email address"
+          autocomplete="email"
+          required
+        >
 
-        <input id="rc-auth-password" type="password" placeholder="Password" autocomplete="${mode === "signin" ? "current-password" : "new-password"}" required minlength="8">
+        <input
+          id="rc-auth-password"
+          type="password"
+          placeholder="Password"
+          autocomplete="${mode === "signin" ? "current-password" : "new-password"}"
+          required
+          minlength="8"
+        >
 
         <button id="rc-auth-submit" type="submit">
           ${mode === "signin" ? "SIGN IN" : "CREATE ACCOUNT"}
@@ -134,24 +180,162 @@ function renderAuth(mode = "signin") {
       <div id="rc-auth-message" role="status"></div>
 
       <button id="rc-auth-switch" type="button">
-        ${mode === "signin" ? "New here? Create an account" : "Already registered? Sign in"}
+        ${mode === "signin"
+          ? "New here? Create an account"
+          : "Already registered? Sign in"}
       </button>
     </div>
-  `;
+  `);
 
-  document.body.appendChild(overlay);
+  document.getElementById("rc-auth-switch")
+    .addEventListener("click", () => {
+      renderAuth(currentMode === "signin" ? "signup" : "signin");
+    });
 
-  document.getElementById("rc-auth-close").addEventListener("click", closeAuth);
+  document.getElementById("rc-auth-form")
+    .addEventListener("submit", handleSubmit);
+}
 
-  overlay.addEventListener("click", (event) => {
-    if (event.target === overlay) closeAuth();
-  });
+function renderVerification(message = "Enter the verification code sent to your email.") {
+  const overlay = createOverlay(`
+    <div id="rc-auth-box">
+      <button id="rc-auth-close" type="button" aria-label="Close">×</button>
 
-  document.getElementById("rc-auth-switch").addEventListener("click", () => {
-    renderAuth(currentMode === "signin" ? "signup" : "signin");
-  });
+      <h2>VERIFY YOUR EMAIL</h2>
 
-  document.getElementById("rc-auth-form").addEventListener("submit", handleSubmit);
+      <p>${message}</p>
+
+      <p>
+        Verification email: <strong id="rc-auth-email-display"></strong>
+      </p>
+
+      <form id="rc-auth-verify-form">
+        <input
+          id="rc-auth-code"
+          type="text"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          placeholder="000000"
+          maxlength="6"
+          minlength="6"
+          pattern="[0-9]{6}"
+          required
+        >
+
+        <button id="rc-auth-submit" type="submit">
+          VERIFY EMAIL
+        </button>
+      </form>
+
+      <div id="rc-auth-message" role="status"></div>
+
+      <button id="rc-auth-resend" type="button">
+        RESEND VERIFICATION CODE
+      </button>
+    </div>
+  `);
+
+  document.getElementById("rc-auth-email-display").textContent =
+    currentEmail;
+
+  document.getElementById("rc-auth-verify-form")
+    .addEventListener("submit", handleVerification);
+
+  document.getElementById("rc-auth-resend")
+    .addEventListener("click", resendVerificationCode);
+}
+
+async function resendVerificationCode() {
+  if (!auth) {
+    showMessage("Authentication is not configured.");
+    return;
+  }
+
+  const button = document.getElementById("rc-auth-resend");
+  button.disabled = true;
+  button.textContent = "SENDING...";
+
+  try {
+    const result = await auth.emailOtp.sendVerificationOtp({
+      email: currentEmail,
+      type: "email-verification"
+    });
+
+    if (result?.error) {
+      throw new Error(result.error.message || "Could not send verification code.");
+    }
+
+    showMessage(
+      "A verification request was submitted. Check your inbox and Spam/Junk folder."
+    );
+  } catch (error) {
+    console.error("Verification email error:", error);
+    showMessage(error.message || "Could not send the verification code.");
+  } finally {
+    button.disabled = false;
+    button.textContent = "RESEND VERIFICATION CODE";
+  }
+}
+
+async function handleVerification(event) {
+  event.preventDefault();
+
+  if (!auth) {
+    showMessage("Authentication is not configured.");
+    return;
+  }
+
+  const button = document.getElementById("rc-auth-submit");
+  const otp = document.getElementById("rc-auth-code").value.trim();
+
+  if (!/^[0-9]{6}$/.test(otp)) {
+    showMessage("Please enter the six-digit verification code.");
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "VERIFYING...";
+
+  try {
+    const result = await auth.emailOtp.verifyEmail({
+      email: currentEmail,
+      otp
+    });
+
+    if (result?.error) {
+      throw new Error(result.error.message || "Verification failed.");
+    }
+
+    showMessage("Email verified successfully.");
+
+    if (pendingPassword) {
+      const loginResult = await auth.signIn.email({
+        email: currentEmail,
+        password: pendingPassword
+      });
+
+      if (loginResult?.error) {
+        throw new Error(
+          "Your email is verified. Please sign in with your password."
+        );
+      }
+
+      pendingPassword = "";
+
+      showMessage("Email verified. You can now sign in.");
+    } else {
+      showMessage("Email verified. Please sign in.");
+    }
+
+    setTimeout(() => renderAuth("signin"), 1800);
+
+  } catch (error) {
+    console.error("Email verification error:", error);
+    showMessage(error.message || "Verification failed. Check your code and try again.");
+
+    button.disabled = false;
+    button.textContent = "VERIFY EMAIL";
+  }
 }
 
 async function handleSubmit(event) {
@@ -163,8 +347,11 @@ async function handleSubmit(event) {
   }
 
   const button = document.getElementById("rc-auth-submit");
-  const email = document.getElementById("rc-auth-email").value.trim();
-  const password = document.getElementById("rc-auth-password").value;
+
+  currentEmail = document.getElementById("rc-auth-email")
+    .value.trim().toLowerCase();
+
+  pendingPassword = document.getElementById("rc-auth-password").value;
 
   button.disabled = true;
   button.textContent = "PLEASE WAIT...";
@@ -177,50 +364,71 @@ async function handleSubmit(event) {
 
       result = await auth.signUp.email({
         name,
-        email,
-        password
+        email: currentEmail,
+        password: pendingPassword
       });
+
+      if (result?.error) {
+        throw new Error(result.error.message || "Account creation failed.");
+      }
+
+      renderVerification(
+        "Your account has been created. Enter the six-digit email verification code. If it hasn't arrived, use Resend Verification Code."
+      );
+
     } else {
       result = await auth.signIn.email({
-        email,
-        password
+        email: currentEmail,
+        password: pendingPassword
       });
+
+      if (result?.error) {
+        throw new Error(result.error.message || "Sign-in failed.");
+      }
+
+      const sessionResult = await auth.getSession();
+      const session = sessionResult?.data ?? sessionResult;
+
+      if (session?.user) {
+        pendingPassword = "";
+        showMessage(
+          "Welcome, " + (session.user.name || session.user.email) + "!"
+        );
+        setTimeout(closeAuth, 1800);
+      } else {
+        showMessage("Sign-in could not be confirmed. Please try again.");
+        button.disabled = false;
+        button.textContent = "SIGN IN";
+      }
     }
 
-    if (result?.error) {
-      throw new Error(result.error.message || "Authentication failed.");
-    }
-
-    showMessage(
-      currentMode === "signup"
-        ? "Account created. Checking your sign-in..."
-        : "Sign-in successful. Checking your account..."
-    );
-
-    const sessionResult = await auth.getSession();
-    const session = sessionResult?.data ?? sessionResult;
-
-    if (session?.user) {
-      showMessage("Welcome, " + (session.user.name || session.user.email) + "!");
-
-      setTimeout(closeAuth, 1800);
-    } else {
-      showMessage("Your request was received. Please check your email if verification is required.");
-      button.disabled = false;
-      button.textContent = currentMode === "signin" ? "SIGN IN" : "CREATE ACCOUNT";
-    }
   } catch (error) {
     console.error("Rental Connect authentication error:", error);
-    showMessage(error.message || "Something went wrong. Please try again.");
+
+    const message = error.message || "Something went wrong.";
+
+    if (
+      currentMode === "signin" &&
+      /verification|required|not verified|verify your email/i.test(message)
+    ) {
+      renderVerification(
+        "Your email needs verification before you can sign in. Request a fresh code below."
+      );
+
+      await resendVerificationCode();
+      return;
+    }
+
+    showMessage(message);
 
     button.disabled = false;
-    button.textContent = currentMode === "signin" ? "SIGN IN" : "CREATE ACCOUNT";
+    button.textContent =
+      currentMode === "signin" ? "SIGN IN" : "CREATE ACCOUNT";
   }
 }
 
 document.addEventListener("click", (event) => {
   const link = event.target.closest("a");
-
   if (!link) return;
 
   const text = link.textContent.trim().toLowerCase();
