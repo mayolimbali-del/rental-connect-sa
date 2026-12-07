@@ -45,7 +45,7 @@ app.get("/api/health", async (req, res) => {
 });
 
 // Serve the public website
-app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(path.join(__dirname, "dist")));
 
 // Handle unknown routes
 app.use((req, res) => {
