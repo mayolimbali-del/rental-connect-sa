@@ -423,12 +423,50 @@ async function handleSubmit(event) {
   }
 }
 
-document.addEventListener("click", (event) => {
+
+async function updateAuthNavigation() {
+  if (!auth) return;
+
+  const navButton = document.querySelector("nav a.nav-button");
+  if (!navButton) return;
+
+  try {
+    const sessionResult = await auth.getSession();
+    const session = sessionResult?.data ?? sessionResult;
+
+    if (session?.user) {
+      navButton.textContent = "Sign Out";
+      navButton.href = "#signout";
+    } else {
+      navButton.textContent = "Sign In";
+      navButton.href = "#account";
+    }
+  } catch (error) {
+    console.error("Could not check login session:", error);
+  }
+}
+
+document.addEventListener("click", async (event) => {
   const link = event.target.closest("a");
   if (!link) return;
 
   const text = link.textContent.trim().toLowerCase();
   const href = link.getAttribute("href");
+
+  if (href === "#signout" || text === "sign out") {
+    event.preventDefault();
+
+    try {
+      await auth.signOut();
+      await updateAuthNavigation();
+      alert("You have signed out successfully.");
+    } catch (error) {
+      console.error("Sign out error:", error);
+      alert("Could not sign out. Please try again.");
+    }
+
+    return;
+  }
 
   if (
     href === "#account" ||
@@ -444,4 +482,7 @@ document.addEventListener("click", (event) => {
   }
 });
 
+updateAuthNavigation();
+
 console.log("Rental Connect SA authentication interface loaded.");
+
