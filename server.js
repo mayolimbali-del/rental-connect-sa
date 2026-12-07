@@ -4,11 +4,15 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
+const path = require("path");
 const { Pool } = require("pg");
 
 const app = express();
 
-app.use(helmet());
+app.use(helmet({
+  contentSecurityPolicy: false
+}));
+
 app.use(cors());
 app.use(express.json({ limit: "2mb" }));
 
@@ -20,16 +24,7 @@ const pool = new Pool({
   }
 });
 
-// Basic homepage
-app.get("/", (req, res) => {
-  res.json({
-    success: true,
-    message: "Welcome to RENTAL CONNECT SA API",
-    platform: "South African Rental Property Marketplace"
-  });
-});
-
-// API health check
+// Database health check
 app.get("/api/health", async (req, res) => {
   try {
     await pool.query("SELECT 1");
@@ -48,6 +43,9 @@ app.get("/api/health", async (req, res) => {
     });
   }
 });
+
+// Serve the public website
+app.use(express.static(path.join(__dirname, "public")));
 
 // Handle unknown routes
 app.use((req, res) => {
