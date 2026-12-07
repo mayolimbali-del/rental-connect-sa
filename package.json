@@ -7,7 +7,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build"
   },
   "dependencies": {
     "@neon/auth": "^0.8.2",
@@ -16,5 +17,8 @@
     "express": "^4.21.2",
     "helmet": "^8.0.0",
     "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
   }
 }
