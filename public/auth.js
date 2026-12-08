@@ -8,7 +8,25 @@ if (!AUTH_URL) {
 }
 
 const auth = AUTH_URL ? createAuthClient(AUTH_URL) : null;
+async function getAuthToken() {
+  if (!auth) {
+    throw new Error("Authentication is not available.");
+  }
 
+  const result = await auth.token();
+
+  if (result.error) {
+    throw new Error("Could not retrieve your authentication token.");
+  }
+
+  const token = result.data?.token;
+
+  if (!token) {
+    throw new Error("No authentication token was returned.");
+  }
+
+  return token;
+}
 let currentMode = "signin";
 let currentEmail = "";
 let pendingPassword = "";
