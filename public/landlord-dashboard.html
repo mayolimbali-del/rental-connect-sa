@@ -4,113 +4,553 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#090909">
+
   <title>Landlord Dashboard | RENTAL CONNECT SA</title>
 
   <style>
+    :root {
+      --gold: #d6ad55;
+      --gold-light: #f0d48d;
+      --black: #090909;
+      --sidebar: #101010;
+      --panel: #151515;
+      --panel-light: #1c1c1c;
+      --border: #292929;
+      --white: #ffffff;
+      --muted: #999999;
+      --green: #39b879;
+    }
+
     * {
       box-sizing: border-box;
     }
 
     body {
       margin: 0;
-      background: #080808;
-      color: #fff;
+      background: var(--black);
+      color: var(--white);
       font-family: Arial, sans-serif;
     }
 
-    header {
+    button {
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .app {
+      min-height: 100vh;
+    }
+
+    /* SIDEBAR */
+
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 255px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      padding: 25px 16px;
+      overflow-y: auto;
+      z-index: 100;
+      transition: transform .25s ease;
+    }
+
+    .brand {
+      padding: 5px 10px 25px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 22px;
+    }
+
+    .brand-name {
+      color: var(--gold);
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+
+    .brand-subtitle {
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: 2px;
+      margin-top: 7px;
+    }
+
+    .nav-label {
+      color: #777;
+      font-size: 10px;
+      font-weight: bold;
+      letter-spacing: 1.5px;
+      padding: 12px 10px 8px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      width: 100%;
+      padding: 12px 13px;
+      margin: 3px 0;
+      background: transparent;
+      border: 0;
+      border-radius: 7px;
+      color: #bdbdbd;
+      text-align: left;
+      font-size: 13px;
+      transition: .2s;
+    }
+
+    .nav-item:hover {
+      background: var(--panel-light);
+      color: white;
+    }
+
+    .nav-item.active {
+      background: #292216;
+      color: var(--gold-light);
+      border-left: 3px solid var(--gold);
+    }
+
+    .nav-icon {
+      width: 22px;
+      text-align: center;
+      font-size: 17px;
+    }
+
+    .sidebar-bottom {
+      border-top: 1px solid var(--border);
+      margin-top: 25px;
+      padding-top: 15px;
+    }
+
+    /* MAIN AREA */
+
+    .main {
+      margin-left: 255px;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      height: 72px;
       background: #101010;
-      border-bottom: 2px solid #d6ad55;
-      padding: 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 32px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .page-title {
+      font-size: 14px;
+      font-weight: bold;
+      letter-spacing: .5px;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .account-label {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .signout {
+      background: transparent;
+      border: 1px solid #4a3b20;
+      color: var(--gold);
+      padding: 9px 15px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: bold;
+    }
+
+    .signout:hover {
+      background: #302718;
+    }
+
+    .menu-toggle {
+      display: none;
+      background: transparent;
+      border: 0;
+      color: var(--gold);
+      font-size: 25px;
+    }
+
+    .content {
+      max-width: 1450px;
+      padding: 32px;
+      margin: auto;
+    }
+
+    /* WELCOME */
+
+    .welcome {
+      background:
+        radial-gradient(circle at 90% 20%, #4a371b 0, transparent 35%),
+        linear-gradient(120deg, #1b1914, #111111);
+      border: 1px solid #40331e;
+      border-radius: 13px;
+      padding: 30px;
+      margin-bottom: 28px;
+    }
+
+    .welcome-tag {
+      color: var(--gold);
+      font-size: 10px;
+      font-weight: bold;
+      letter-spacing: 2px;
+    }
+
+    .welcome h1 {
+      font-size: clamp(24px, 4vw, 34px);
+      margin: 13px 0 8px;
+    }
+
+    .welcome p {
+      color: #bcbcbc;
+      font-size: 13px;
+      line-height: 1.7;
+      margin: 0;
+    }
+
+    .verified {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: #6bd49c;
+      font-size: 11px;
+      margin-top: 17px;
+    }
+
+    /* SECTION HEADINGS */
+
+    .section-heading {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 15px;
-      flex-wrap: wrap;
+      margin: 30px 0 17px;
     }
 
-    .brand {
-      color: #d6ad55;
-      font-size: 20px;
-      font-weight: bold;
+    .section-heading h2 {
+      font-size: 17px;
+      margin: 0;
     }
 
-    button {
-      background: #d6ad55;
-      color: #080808;
+    .section-heading p {
+      color: var(--muted);
+      font-size: 11px;
+      margin: 6px 0 0;
+    }
+
+    .gold-button {
+      background: var(--gold);
+      color: #090909;
       border: 0;
-      padding: 12px 18px;
+      padding: 11px 17px;
       border-radius: 6px;
       font-weight: bold;
-      cursor: pointer;
+      font-size: 12px;
     }
 
-    main {
-      width: 92%;
-      max-width: 1100px;
-      margin: 40px auto;
+    .gold-button:hover {
+      background: var(--gold-light);
     }
 
-    .welcome {
-      background: #151515;
-      border: 1px solid #333;
-      border-left: 4px solid #d6ad55;
-      border-radius: 10px;
-      padding: 30px;
-    }
+    /* STATISTICS */
 
-    h1 {
-      color: #d6ad55;
-    }
-
-    .status {
-      color: #bbb;
-      line-height: 1.7;
-    }
-
-    .dashboard-grid {
+    .stats-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 18px;
-      margin-top: 25px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
     }
 
-    .dashboard-card {
-      background: #151515;
-      border: 1px solid #333;
+    .stat-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 24px;
+      padding: 20px;
+      min-height: 135px;
     }
 
-    .dashboard-card h2 {
-      color: #d6ad55;
-      font-size: 19px;
+    .stat-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
     }
 
-    .dashboard-card p {
-      color: #bbb;
+    .stat-icon {
+      font-size: 21px;
+    }
+
+    .stat-value {
+      font-size: 25px;
+      font-weight: bold;
+      margin: 17px 0 6px;
+      color: var(--gold-light);
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .stat-note {
+      color: #777;
+      font-size: 10px;
+      margin-top: 9px;
+    }
+
+    /* QUICK ACTIONS */
+
+    .actions-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 13px;
+    }
+
+    .action-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 19px;
+      text-align: left;
+      color: white;
+      transition: .2s;
+    }
+
+    .action-card:hover {
+      border-color: var(--gold);
+      transform: translateY(-2px);
+    }
+
+    .action-card .action-icon {
+      color: var(--gold);
+      font-size: 23px;
+      display: block;
+      margin-bottom: 13px;
+    }
+
+    .action-card strong {
+      font-size: 12px;
+      display: block;
+    }
+
+    .action-card span:last-child {
+      display: block;
+      color: var(--muted);
+      font-size: 10px;
+      margin-top: 7px;
       line-height: 1.5;
     }
 
+    /* GENERAL PANELS */
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 23px;
+      margin-top: 20px;
+    }
+
+    .panel h3 {
+      font-size: 14px;
+      margin: 0 0 9px;
+    }
+
+    .panel p {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.7;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+    }
+
+    .empty-icon {
+      font-size: 38px;
+      margin-bottom: 15px;
+    }
+
+    .empty-state h3 {
+      color: var(--gold-light);
+      font-size: 17px;
+    }
+
+    .empty-state p {
+      max-width: 480px;
+      margin: 10px auto 20px;
+    }
+
+    .feature-status {
+      display: inline-block;
+      color: var(--gold);
+      border: 1px solid #514125;
+      background: #211b10;
+      border-radius: 20px;
+      padding: 6px 11px;
+      font-size: 10px;
+      font-weight: bold;
+    }
+
+    .feature-list {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    .feature-list div {
+      background: #1d1d1d;
+      padding: 14px;
+      border-radius: 7px;
+      color: #ccc;
+      font-size: 12px;
+    }
+
+    /* PAGE SWITCHING */
+
+    .page-section {
+      display: none;
+    }
+
+    .page-section.active {
+      display: block;
+    }
+
+    /* LOADING AND ERROR */
+
     #loading {
       text-align: center;
-      margin-top: 100px;
-      color: #d6ad55;
+      padding: 120px 20px;
+      color: var(--gold);
+    }
+
+    #error {
+      display: none;
+      text-align: center;
+      max-width: 500px;
+      margin: 100px auto;
+      padding: 30px;
+      background: var(--panel);
+      border: 1px solid var(--gold);
+      border-radius: 12px;
     }
 
     #dashboard {
       display: none;
     }
 
-    #error {
+    .mobile-overlay {
       display: none;
-      text-align: center;
-      margin: 100px auto;
-      max-width: 500px;
-      padding: 25px;
-      background: #151515;
-      border: 1px solid #d6ad55;
-      border-radius: 10px;
+    }
+
+    /* RESPONSIVE */
+
+    @media (max-width: 1050px) {
+      .stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .actions-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 700px) {
+      .sidebar {
+        transform: translateX(-100%);
+      }
+
+      .sidebar.open {
+        transform: translateX(0);
+      }
+
+      .main {
+        margin-left: 0;
+      }
+
+      .menu-toggle {
+        display: block;
+      }
+
+      .topbar {
+        height: 64px;
+        padding: 0 15px;
+      }
+
+      .account-label {
+        display: none;
+      }
+
+      .content {
+        padding: 17px;
+      }
+
+      .welcome {
+        padding: 23px 19px;
+      }
+
+      .stats-grid {
+        gap: 10px;
+      }
+
+      .stat-card {
+        padding: 15px;
+        min-height: 125px;
+      }
+
+      .stat-value {
+        font-size: 21px;
+      }
+
+      .actions-grid {
+        gap: 10px;
+      }
+
+      .action-card {
+        padding: 15px;
+      }
+
+      .section-heading {
+        align-items: flex-start;
+      }
+
+      .feature-list {
+        grid-template-columns: 1fr;
+      }
+
+      .mobile-overlay.show {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,.7);
+        z-index: 90;
+      }
+    }
+
+    @media (max-width: 360px) {
+      .stats-grid,
+      .actions-grid {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
@@ -118,8 +558,8 @@
 <body>
 
   <div id="loading">
-    <h2>Verifying your landlord account...</h2>
-    <p>Please wait.</p>
+    <h2>RENTAL CONNECT SA</h2>
+    <p>Verifying your landlord account...</p>
   </div>
 
   <div id="error">
@@ -127,62 +567,264 @@
     <p id="errorMessage">
       We could not verify your landlord account.
     </p>
-    <button onclick="window.location.href='/'">
+    <button class="gold-button" onclick="window.location.href='/'">
       Return to Homepage
     </button>
   </div>
 
-  <div id="dashboard">
+  <div id="dashboard" class="app">
 
-    <header>
-      <div class="brand">RENTAL CONNECT SA</div>
+    <!-- MOBILE OVERLAY -->
+    <div class="mobile-overlay" id="mobileOverlay"></div>
 
-      <button id="signOutBtn">
-        SIGN OUT
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+
+      <div class="brand">
+        <div class="brand-name">RENTAL CONNECT SA</div>
+        <div class="brand-subtitle">LANDLORD PORTAL</div>
+      </div>
+
+      <div class="nav-label">MAIN MENU</div>
+
+      <button class="nav-item active" data-page="overview">
+        <span class="nav-icon">▦</span> Overview
       </button>
-    </header>
 
-    <main>
+      <button class="nav-item" data-page="properties">
+        <span class="nav-icon">⌂</span> My Properties
+      </button>
 
-      <section class="welcome">
-        <h1>LANDLORD DASHBOARD</h1>
+      <button class="nav-item" data-page="add-property">
+        <span class="nav-icon">＋</span> Add Property
+      </button>
 
-        <h2 id="landlordName">Welcome!</h2>
+      <button class="nav-item" data-page="gps">
+        <span class="nav-icon">◎</span> GPS & Locations
+      </button>
 
-        <p class="status">
-          Your landlord account has been successfully verified.
-          Welcome to your private property management dashboard.
-        </p>
-      </section>
+      <div class="nav-label">TENANT MANAGEMENT</div>
 
-      <section class="dashboard-grid">
+      <button class="nav-item" data-page="enquiries">
+        <span class="nav-icon">✉</span> Enquiries
+      </button>
 
-        <div class="dashboard-card">
-          <h2>My Properties</h2>
-          <p>Manage your rental property listings.</p>
+      <button class="nav-item" data-page="viewings">
+        <span class="nav-icon">▣</span> Viewing Requests
+      </button>
+
+      <button class="nav-item" data-page="applications">
+        <span class="nav-icon">▤</span> Applications
+      </button>
+
+      <button class="nav-item" data-page="tenants">
+        <span class="nav-icon">♙</span> My Tenants
+      </button>
+
+      <div class="nav-label">PROPERTY FINANCES</div>
+
+      <button class="nav-item" data-page="payments">
+        <span class="nav-icon">R</span> Rental Payments
+      </button>
+
+      <button class="nav-item" data-page="reports">
+        <span class="nav-icon">▥</span> Reports & Analytics
+      </button>
+
+      <div class="nav-label">PROPERTY SERVICES</div>
+
+      <button class="nav-item" data-page="maintenance">
+        <span class="nav-icon">⚒</span> Maintenance
+      </button>
+
+      <button class="nav-item" data-page="documents">
+        <span class="nav-icon">▧</span> Documents & Leases
+      </button>
+
+      <button class="nav-item" data-page="notifications">
+        <span class="nav-icon">♧</span> Notifications
+      </button>
+
+      <div class="nav-label">ACCOUNT</div>
+
+      <button class="nav-item" data-page="profile">
+        <span class="nav-icon">♙</span> My Profile
+      </button>
+
+      <div class="sidebar-bottom">
+        <button class="nav-item" id="sidebarSignOut">
+          <span class="nav-icon">↪</span> Sign Out
+        </button>
+      </div>
+
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <div class="main">
+
+      <header class="topbar">
+
+        <div class="topbar-left">
+          <button class="menu-toggle" id="menuToggle">☰</button>
+          <div class="page-title" id="topPageTitle">
+            DASHBOARD OVERVIEW
+          </div>
         </div>
 
-        <div class="dashboard-card">
-          <h2>Add a Property</h2>
-          <p>Create a new rental property listing.</p>
+        <div class="topbar-right">
+          <span class="account-label" id="topAccountName">
+            Landlord Account
+          </span>
+
+          <button class="signout" id="signOutBtn">
+            SIGN OUT
+          </button>
         </div>
 
-        <div class="dashboard-card">
-          <h2>Enquiries</h2>
-          <p>View messages from prospective tenants.</p>
-        </div>
+      </header>
 
-        <div class="dashboard-card">
-          <h2>Viewing Requests</h2>
-          <p>Manage property viewing requests.</p>
-        </div>
+      <main class="content">
 
-      </section>
+        <!-- OVERVIEW -->
+        <section class="page-section active" id="page-overview">
 
-    </main>
+          <div class="welcome">
+            <div class="welcome-tag">LANDLORD CONTROL CENTRE</div>
+
+            <h1 id="landlordName">Welcome!</h1>
+
+            <p>
+              Manage your properties, connect with prospective tenants
+              and oversee your rental business from one place.
+            </p>
+
+            <div class="verified">
+              ✓ Your landlord account has been successfully verified
+            </div>
+          </div>
+
+          <div class="section-heading">
+            <div>
+              <h2>Business Overview</h2>
+              <p>Your rental activity at a glance</p>
+            </div>
+          </div>
+
+          <div class="stats-grid">
+
+            <div class="stat-card">
+              <div class="stat-top">
+                <span class="stat-icon">⌂</span>
+              </div>
+              <div class="stat-value">—</div>
+              <div class="stat-label">Total Properties</div>
+              <div class="stat-note">Live property statistics coming soon</div>
+            </div>
+
+            <div class="stat-card">
+              <div class="stat-top">
+                <span class="stat-icon">✉</span>
+              </div>
+              <div class="stat-value">—</div>
+              <div class="stat-label">New Enquiries</div>
+              <div class="stat-note">Live enquiry statistics coming soon</div>
+            </div>
+
+            <div class="stat-card">
+              <div class="stat-top">
+                <span class="stat-icon">▣</span>
+              </div>
+              <div class="stat-value">—</div>
+              <div class="stat-label">Viewing Requests</div>
+              <div class="stat-note">Live viewing statistics coming soon</div>
+            </div>
+
+            <div class="stat-card">
+              <div class="stat-top">
+                <span class="stat-icon">R</span>
+              </div>
+              <div class="stat-value">—</div>
+              <div class="stat-label">Monthly Rental Income</div>
+              <div class="stat-note">Financial tracking coming soon</div>
+            </div>
+
+          </div>
+
+          <div class="section-heading">
+            <div>
+              <h2>Quick Actions</h2>
+              <p>Access your most important tools</p>
+            </div>
+          </div>
+
+          <div class="actions-grid">
+
+            <button class="action-card" data-go="add-property">
+              <span class="action-icon">＋</span>
+              <strong>Add a Property</strong>
+              <span>Create a new rental listing</span>
+            </button>
+
+            <button class="action-card" data-go="properties">
+              <span class="action-icon">⌂</span>
+              <strong>My Properties</strong>
+              <span>Manage your rental listings</span>
+            </button>
+
+            <button class="action-card" data-go="gps">
+              <span class="action-icon">◎</span>
+              <strong>Property GPS</strong>
+              <span>Locate your rental properties</span>
+            </button>
+
+            <button class="action-card" data-go="enquiries">
+              <span class="action-icon">✉</span>
+              <strong>View Enquiries</strong>
+              <span>Connect with prospective tenants</span>
+            </button>
+
+          </div>
+
+          <div class="panel">
+            <h3>Welcome to your property management centre</h3>
+            <p>
+              Your dashboard is ready. As we connect each feature to
+              your database, your actual properties, enquiries, viewing
+              requests and financial information will appear here.
+            </p>
+          </div>
+
+        </section>
+
+        <!-- PROPERTY SECTIONS -->
+        <section class="page-section" id="page-properties"></section>
+        <section class="page-section" id="page-add-property"></section>
+        <section class="page-section" id="page-gps"></section>
+
+        <!-- TENANT SECTIONS -->
+        <section class="page-section" id="page-enquiries"></section>
+        <section class="page-section" id="page-viewings"></section>
+        <section class="page-section" id="page-applications"></section>
+        <section class="page-section" id="page-tenants"></section>
+
+        <!-- FINANCE SECTIONS -->
+        <section class="page-section" id="page-payments"></section>
+        <section class="page-section" id="page-reports"></section>
+
+        <!-- SERVICE SECTIONS -->
+        <section class="page-section" id="page-maintenance"></section>
+        <section class="page-section" id="page-documents"></section>
+        <section class="page-section" id="page-notifications"></section>
+        <section class="page-section" id="page-profile"></section>
+
+      </main>
+
+    </div>
+
   </div>
 
   <script type="module">
+
     import { createAuthClient } from
       "https://esm.sh/@neon/auth";
 
@@ -190,6 +832,286 @@
       "https://ep-old-feather-be20j6a6.neonauth.c-9.us-east-2.aws.neon.tech/neondb/auth";
 
     const auth = createAuthClient(AUTH_URL);
+
+    const sectionInfo = {
+      properties: {
+        title: "MY PROPERTIES",
+        icon: "⌂",
+        heading: "Manage Your Properties",
+        description: "View, edit and manage your rental property listings.",
+        features: [
+          "View all your properties",
+          "Edit property information",
+          "Manage listing photos",
+          "Update property availability",
+          "Publish and unpublish listings"
+        ]
+      },
+
+      "add-property": {
+        title: "ADD A PROPERTY",
+        icon: "＋",
+        heading: "Create a Rental Property Listing",
+        description: "Add your rental property and make it available to prospective tenants.",
+        features: [
+          "Property details and description",
+          "Rental price and deposit",
+          "Property type and amenities",
+          "Multiple property photographs",
+          "Property availability"
+        ]
+      },
+
+      gps: {
+        title: "GPS & LOCATIONS",
+        icon: "◎",
+        heading: "Property Location Management",
+        description: "Pinpoint your property's physical location using GPS, an interactive map or manual address search.",
+        features: [
+          "Use current GPS location",
+          "Interactive movable map pin",
+          "Latitude and longitude",
+          "Search by street or suburb",
+          "Satellite and standard map views",
+          "Nearby landmarks",
+          "Google Maps directions",
+          "Approximate public location controls"
+        ]
+      },
+
+      enquiries: {
+        title: "ENQUIRIES",
+        icon: "✉",
+        heading: "Prospective Tenant Enquiries",
+        description: "Manage messages and questions from people interested in your properties.",
+        features: [
+          "View incoming enquiries",
+          "Respond to prospective tenants",
+          "Track enquiry status",
+          "Contact tenants through WhatsApp",
+          "Receive new enquiry notifications"
+        ]
+      },
+
+      viewings: {
+        title: "VIEWING REQUESTS",
+        icon: "▣",
+        heading: "Property Viewing Calendar",
+        description: "Manage appointments with prospective tenants.",
+        features: [
+          "View requested appointments",
+          "Approve or reject requests",
+          "Reschedule viewings",
+          "Calendar overview",
+          "Viewing reminders"
+        ]
+      },
+
+      applications: {
+        title: "RENTAL APPLICATIONS",
+        icon: "▤",
+        heading: "Manage Rental Applications",
+        description: "Review prospective tenants and track their application progress.",
+        features: [
+          "View submitted applications",
+          "Review applicant information",
+          "Track application progress",
+          "Update application status",
+          "Manage application documents"
+        ]
+      },
+
+      tenants: {
+        title: "MY TENANTS",
+        icon: "♙",
+        heading: "Tenant Management",
+        description: "Keep your tenant information and tenancy records organised.",
+        features: [
+          "Tenant contact details",
+          "Property occupancy records",
+          "Tenancy start and end dates",
+          "Rental agreement information",
+          "Tenant communication"
+        ]
+      },
+
+      payments: {
+        title: "RENTAL PAYMENTS",
+        icon: "R",
+        heading: "Rental Payment Management",
+        description: "Track rental payments, outstanding balances and payment history.",
+        features: [
+          "Record rental payments",
+          "Track outstanding rent",
+          "Payment history",
+          "Monthly rental summaries",
+          "Future secure payment integration"
+        ]
+      },
+
+      reports: {
+        title: "REPORTS & ANALYTICS",
+        icon: "▥",
+        heading: "Rental Business Performance",
+        description: "Understand how your rental properties are performing.",
+        features: [
+          "Monthly rental income",
+          "Property occupancy reports",
+          "Enquiry statistics",
+          "Application performance",
+          "Downloadable business reports"
+        ]
+      },
+
+      maintenance: {
+        title: "MAINTENANCE",
+        icon: "⚒",
+        heading: "Property Maintenance",
+        description: "Manage property repair requests and maintenance activities.",
+        features: [
+          "Receive maintenance requests",
+          "View reported problems",
+          "Upload repair photographs",
+          "Track repair progress",
+          "Record maintenance costs"
+        ]
+      },
+
+      documents: {
+        title: "DOCUMENTS & LEASES",
+        icon: "▧",
+        heading: "Property Documents",
+        description: "Keep important property and tenancy documents organised.",
+        features: [
+          "Rental agreements",
+          "Inspection reports",
+          "Payment receipts",
+          "Property documents",
+          "Secure document storage"
+        ]
+      },
+
+      notifications: {
+        title: "NOTIFICATIONS",
+        icon: "♧",
+        heading: "Your Notifications",
+        description: "Stay informed about activity involving your properties.",
+        features: [
+          "New tenant enquiries",
+          "Viewing requests",
+          "Rental applications",
+          "Payment reminders",
+          "Maintenance updates"
+        ]
+      },
+
+      profile: {
+        title: "MY PROFILE",
+        icon: "♙",
+        heading: "Landlord Account Settings",
+        description: "Manage your personal landlord profile and account information.",
+        features: [
+          "Personal information",
+          "Contact details",
+          "Landlord verification status",
+          "Account security",
+          "Password and sign-in settings"
+        ]
+      }
+    };
+
+    function showPage(page) {
+      const sections = document.querySelectorAll(".page-section");
+
+      sections.forEach(section => {
+        section.classList.remove("active");
+      });
+
+      const selectedSection =
+        document.getElementById("page-" + page);
+
+      if (!selectedSection) return;
+
+      selectedSection.classList.add("active");
+
+      document.querySelectorAll(".nav-item[data-page]").forEach(button => {
+        button.classList.toggle(
+          "active",
+          button.dataset.page === page
+        );
+      });
+
+      const info = sectionInfo[page];
+
+      document.getElementById("topPageTitle").textContent =
+        info ? info.title : "DASHBOARD OVERVIEW";
+
+      if (info) {
+        selectedSection.innerHTML = `
+          <div class="section-heading">
+            <div>
+              <h2>${info.heading}</h2>
+              <p>${info.description}</p>
+            </div>
+            <span class="feature-status">FEATURE IN DEVELOPMENT</span>
+          </div>
+
+          <div class="panel empty-state">
+            <div class="empty-icon">${info.icon}</div>
+
+            <h3>${info.heading}</h3>
+
+            <p>
+              This section is part of your RENTAL CONNECT SA
+              landlord management system. We will connect it
+              to your database and make its functions operational
+              during the development stages.
+            </p>
+
+            <span class="feature-status">
+              DATABASE CONNECTION COMING NEXT
+            </span>
+          </div>
+
+          <div class="panel">
+            <h3>Planned features</h3>
+
+            <div class="feature-list">
+              ${info.features.map(feature =>
+                `<div>✓ &nbsp; ${feature}</div>`
+              ).join("")}
+            </div>
+          </div>
+        `;
+      }
+
+      document.getElementById("sidebar").classList.remove("open");
+      document.getElementById("mobileOverlay").classList.remove("show");
+
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    document.querySelectorAll(".nav-item[data-page]").forEach(button => {
+      button.addEventListener("click", () => {
+        showPage(button.dataset.page);
+      });
+    });
+
+    document.querySelectorAll("[data-go]").forEach(button => {
+      button.addEventListener("click", () => {
+        showPage(button.dataset.go);
+      });
+    });
+
+    document.getElementById("menuToggle").addEventListener("click", () => {
+      document.getElementById("sidebar").classList.toggle("open");
+      document.getElementById("mobileOverlay").classList.toggle("show");
+    });
+
+    document.getElementById("mobileOverlay").addEventListener("click", () => {
+      document.getElementById("sidebar").classList.remove("open");
+      document.getElementById("mobileOverlay").classList.remove("show");
+    });
 
     async function verifyLandlord() {
       try {
@@ -232,8 +1154,14 @@
           );
         }
 
+        const fullName =
+          result.landlord.full_name || "Landlord";
+
         document.getElementById("landlordName").textContent =
-          "Welcome, " + (result.landlord.full_name || "Landlord") + "!";
+          "Welcome, " + fullName + "!";
+
+        document.getElementById("topAccountName").textContent =
+          fullName;
 
         document.getElementById("loading").style.display = "none";
         document.getElementById("dashboard").style.display = "block";
@@ -243,12 +1171,13 @@
 
         document.getElementById("loading").style.display = "none";
         document.getElementById("error").style.display = "block";
+
         document.getElementById("errorMessage").textContent =
           error.message || "Unable to verify your account.";
       }
     }
 
-    document.getElementById("signOutBtn").addEventListener("click", async () => {
+    async function signOut() {
       try {
         await auth.signOut();
       } catch (error) {
@@ -256,9 +1185,20 @@
       }
 
       window.location.replace("/");
-    });
+    }
+
+    document.getElementById("signOutBtn").addEventListener(
+      "click",
+      signOut
+    );
+
+    document.getElementById("sidebarSignOut").addEventListener(
+      "click",
+      signOut
+    );
 
     verifyLandlord();
+
   </script>
 
 </body>
