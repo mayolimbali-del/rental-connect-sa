@@ -1,0 +1,265 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Landlord Dashboard | RENTAL CONNECT SA</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: #080808;
+      color: #fff;
+      font-family: Arial, sans-serif;
+    }
+
+    header {
+      background: #101010;
+      border-bottom: 2px solid #d6ad55;
+      padding: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      color: #d6ad55;
+      font-size: 20px;
+      font-weight: bold;
+    }
+
+    button {
+      background: #d6ad55;
+      color: #080808;
+      border: 0;
+      padding: 12px 18px;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    main {
+      width: 92%;
+      max-width: 1100px;
+      margin: 40px auto;
+    }
+
+    .welcome {
+      background: #151515;
+      border: 1px solid #333;
+      border-left: 4px solid #d6ad55;
+      border-radius: 10px;
+      padding: 30px;
+    }
+
+    h1 {
+      color: #d6ad55;
+    }
+
+    .status {
+      color: #bbb;
+      line-height: 1.7;
+    }
+
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 18px;
+      margin-top: 25px;
+    }
+
+    .dashboard-card {
+      background: #151515;
+      border: 1px solid #333;
+      border-radius: 10px;
+      padding: 24px;
+    }
+
+    .dashboard-card h2 {
+      color: #d6ad55;
+      font-size: 19px;
+    }
+
+    .dashboard-card p {
+      color: #bbb;
+      line-height: 1.5;
+    }
+
+    #loading {
+      text-align: center;
+      margin-top: 100px;
+      color: #d6ad55;
+    }
+
+    #dashboard {
+      display: none;
+    }
+
+    #error {
+      display: none;
+      text-align: center;
+      margin: 100px auto;
+      max-width: 500px;
+      padding: 25px;
+      background: #151515;
+      border: 1px solid #d6ad55;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div id="loading">
+    <h2>Verifying your landlord account...</h2>
+    <p>Please wait.</p>
+  </div>
+
+  <div id="error">
+    <h2>Access unavailable</h2>
+    <p id="errorMessage">
+      We could not verify your landlord account.
+    </p>
+    <button onclick="window.location.href='/'">
+      Return to Homepage
+    </button>
+  </div>
+
+  <div id="dashboard">
+
+    <header>
+      <div class="brand">RENTAL CONNECT SA</div>
+
+      <button id="signOutBtn">
+        SIGN OUT
+      </button>
+    </header>
+
+    <main>
+
+      <section class="welcome">
+        <h1>LANDLORD DASHBOARD</h1>
+
+        <h2 id="landlordName">Welcome!</h2>
+
+        <p class="status">
+          Your landlord account has been successfully verified.
+          Welcome to your private property management dashboard.
+        </p>
+      </section>
+
+      <section class="dashboard-grid">
+
+        <div class="dashboard-card">
+          <h2>My Properties</h2>
+          <p>Manage your rental property listings.</p>
+        </div>
+
+        <div class="dashboard-card">
+          <h2>Add a Property</h2>
+          <p>Create a new rental property listing.</p>
+        </div>
+
+        <div class="dashboard-card">
+          <h2>Enquiries</h2>
+          <p>View messages from prospective tenants.</p>
+        </div>
+
+        <div class="dashboard-card">
+          <h2>Viewing Requests</h2>
+          <p>Manage property viewing requests.</p>
+        </div>
+
+      </section>
+
+    </main>
+  </div>
+
+  <script type="module">
+    import { createAuthClient } from
+      "https://esm.sh/@neon/auth";
+
+    const AUTH_URL =
+      "https://ep-old-feather-be20j6a6.neonauth.c-9.us-east-2.aws.neon.tech/neondb/auth";
+
+    const auth = createAuthClient(AUTH_URL);
+
+    async function verifyLandlord() {
+      try {
+        const sessionResult = await auth.getSession();
+        const session = sessionResult?.data ?? sessionResult;
+
+        if (!session?.user) {
+          window.location.replace("/");
+          return;
+        }
+
+        const tokenResult = await auth.token();
+
+        if (tokenResult.error) {
+          throw new Error("Could not retrieve your sign-in token.");
+        }
+
+        const token =
+          tokenResult.data?.session?.token ||
+          tokenResult.data?.token ||
+          tokenResult.token ||
+          tokenResult.data?.accessToken ||
+          tokenResult.accessToken;
+
+        if (!token) {
+          throw new Error("No authentication token was returned.");
+        }
+
+        const response = await fetch("/api/landlord/me", {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success || !result.landlord) {
+          throw new Error(
+            result.message || "Your landlord account could not be verified."
+          );
+        }
+
+        document.getElementById("landlordName").textContent =
+          "Welcome, " + (result.landlord.full_name || "Landlord") + "!";
+
+        document.getElementById("loading").style.display = "none";
+        document.getElementById("dashboard").style.display = "block";
+
+      } catch (error) {
+        console.error("Landlord dashboard verification failed:", error);
+
+        document.getElementById("loading").style.display = "none";
+        document.getElementById("error").style.display = "block";
+        document.getElementById("errorMessage").textContent =
+          error.message || "Unable to verify your account.";
+      }
+    }
+
+    document.getElementById("signOutBtn").addEventListener("click", async () => {
+      try {
+        await auth.signOut();
+      } catch (error) {
+        console.error("Sign out failed:", error);
+      }
+
+      window.location.replace("/");
+    });
+
+    verifyLandlord();
+  </script>
+
+</body>
+</html>
