@@ -1524,8 +1524,12 @@
 
         status.className = "full-width success";
         status.textContent =
-          result.message || "Your profile has been updated successfully.";
+         result.message || "Your profile has been updated successfully.";
 
+setTimeout(() => {
+  status.textContent = "";
+  status.className = "full-width";
+}, 4000);
       } catch (error) {
         console.error("Profile update failed:", error);
 
