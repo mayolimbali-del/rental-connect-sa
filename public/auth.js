@@ -555,17 +555,44 @@ async function handleSubmit(event) {
 
       const sessionResult = await auth.getSession();
       const session = sessionResult?.data ?? sessionResult;
-
-     if (session?.user) {
+      if (session?.user) {
         pendingPassword = "";
 
         await updateAuthNavigation();
 
-        showMessage(
-          "Welcome, " + (session.user.name || session.user.email) + "!"
-        );
+        try {
+          const token = await getAuthToken();
 
-        setTimeout(closeAuth, 1800);
+          const response = await fetch("/api/landlord/me", {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          });
+
+          const data = await response.json();
+
+          if (!response.ok) {
+            throw new Error(data.message || "Landlord verification failed.");
+          }
+
+          console.log("Landlord account verified:", data.landlord);
+
+          showMessage("Welcome! Your landlord account is verified.");
+
+          setTimeout(closeAuth, 1800);
+
+        } catch (verificationError) {
+          console.error("Landlord verification error:", verificationError);
+
+          showMessage(
+            verificationError.message || "Could not verify your landlord account."
+          );
+
+          button.disabled = false;
+          button.textContent = "SIGN IN";
+        }
+
       } else {
         showMessage("Sign-in could not be confirmed. Please try again.");
         button.disabled = false;
