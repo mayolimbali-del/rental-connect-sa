@@ -638,22 +638,49 @@ async function handleSubmit(event) {
 }
 
 
+
 async function updateAuthNavigation() {
   if (!auth) return;
 
   const navButton = document.querySelector("nav a.nav-button");
-  if (!navButton) return;
+  const listPropertyBtn = document.getElementById("listPropertyBtn");
+  const landlordJoinBtn = document.getElementById("landlordJoinBtn");
 
   try {
     const sessionResult = await auth.getSession();
     const session = sessionResult?.data ?? sessionResult;
+    const isSignedIn = Boolean(session?.user);
 
-    if (session?.user) {
-      navButton.textContent = "Sign Out";
-      navButton.href = "#signout";
+    if (isSignedIn) {
+      if (navButton) {
+        navButton.textContent = "Sign Out";
+        navButton.href = "#signout";
+      }
+
+      if (listPropertyBtn) {
+        listPropertyBtn.textContent = "Go to Landlord Dashboard";
+        listPropertyBtn.href = "/landlord-dashboard.html";
+      }
+
+      if (landlordJoinBtn) {
+        landlordJoinBtn.textContent = "Go to Landlord Dashboard";
+        landlordJoinBtn.href = "/landlord-dashboard.html";
+      }
     } else {
-      navButton.textContent = "Sign In";
-      navButton.href = "#account";
+      if (navButton) {
+        navButton.textContent = "Sign In";
+        navButton.href = "#account";
+      }
+
+      if (listPropertyBtn) {
+        listPropertyBtn.textContent = "List Your Property";
+        listPropertyBtn.href = "#landlords";
+      }
+
+      if (landlordJoinBtn) {
+        landlordJoinBtn.textContent = "Join as a Landlord";
+        landlordJoinBtn.href = "#account";
+      }
     }
   } catch (error) {
     console.error("Could not check login session:", error);
