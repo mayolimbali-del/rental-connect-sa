@@ -462,6 +462,137 @@
       display: none;
     }
 
+
+    /* LANDLORD PROFILE PHOTO */
+    .profile-avatar-button {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid var(--gold);
+      background: #252016;
+      padding: 0;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--gold-light);
+      font-weight: bold;
+      flex: 0 0 auto;
+    }
+
+    .profile-avatar-button img,
+    .profile-photo-preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .profile-avatar-button .avatar-placeholder {
+      font-size: 17px;
+      line-height: 1;
+    }
+
+    .profile-photo-layout {
+      display: flex;
+      align-items: center;
+      gap: 25px;
+      flex-wrap: wrap;
+    }
+
+    .profile-photo-preview {
+      width: 132px;
+      height: 132px;
+      border-radius: 50%;
+      border: 2px solid var(--gold);
+      background: #252016;
+      color: var(--gold-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex: 0 0 auto;
+      font-size: 42px;
+    }
+
+    .profile-photo-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 15px;
+    }
+
+    .secondary-button {
+      background: #242424;
+      color: #eee;
+      border: 1px solid #444;
+      padding: 11px 16px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .secondary-button:hover {
+      border-color: var(--gold);
+    }
+
+    .danger-button {
+      background: transparent;
+      color: #ff8585;
+      border: 1px solid #713838;
+      padding: 11px 16px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .danger-button:hover {
+      background: #321919;
+    }
+
+    .profile-help {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.7;
+      max-width: 520px;
+    }
+
+    #photoStatus {
+      min-height: 18px;
+      margin-top: 12px;
+      color: var(--gold-light);
+      font-size: 12px;
+    }
+
+    .profile-details {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    .profile-detail {
+      background: #1d1d1d;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 14px;
+      min-width: 0;
+    }
+
+    .profile-detail small {
+      display: block;
+      color: var(--muted);
+      font-size: 10px;
+      margin-bottom: 7px;
+      text-transform: uppercase;
+      letter-spacing: .7px;
+    }
+
+    .profile-detail strong {
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
     /* RESPONSIVE */
 
     @media (max-width: 1050px) {
@@ -676,6 +807,11 @@
             Landlord Account
           </span>
 
+          <button class="profile-avatar-button" id="topProfilePhoto"
+                  type="button" title="Open My Profile" aria-label="Open My Profile">
+            <span class="avatar-placeholder">♙</span>
+          </button>
+
           <button class="signout" id="signOutBtn">
             SIGN OUT
           </button>
@@ -815,7 +951,45 @@
         <section class="page-section" id="page-maintenance"></section>
         <section class="page-section" id="page-documents"></section>
         <section class="page-section" id="page-notifications"></section>
-        <section class="page-section" id="page-profile"></section>
+        <section class="page-section" id="page-profile">
+          <div class="section-heading">
+            <div>
+              <h2>My Profile</h2>
+              <p>Manage your landlord account and profile photograph.</p>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="profile-photo-layout">
+              <div class="profile-photo-preview" id="profilePhotoPreview" aria-label="Profile photo preview">
+                <span class="avatar-placeholder">♙</span>
+              </div>
+              <div>
+                <h3>Profile photograph</h3>
+                <p class="profile-help">
+                  Add an optional head-and-shoulders photograph so tenants can recognise you.
+                  Your photo is stored privately and is only displayed through a secure temporary link.
+                </p>
+                <div class="profile-photo-actions">
+                  <button class="gold-button" id="choosePhotoBtn" type="button">UPLOAD PHOTO</button>
+                  <button class="secondary-button" id="changePhotoBtn" type="button">CHANGE PHOTO</button>
+                  <button class="danger-button" id="removePhotoBtn" type="button">REMOVE PHOTO</button>
+                </div>
+                <input id="profilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+                <div id="photoStatus" role="status" aria-live="polite"></div>
+                <div class="profile-help">Accepted formats: JPG, PNG or WebP. Maximum file size: 5 MB. A photo is completely optional.</div>
+              </div>
+            </div>
+          </div>
+          <div class="panel">
+            <h3>Account information</h3>
+            <div class="profile-details">
+              <div class="profile-detail"><small>Full name</small><strong id="profileFullName">—</strong></div>
+              <div class="profile-detail"><small>Business name</small><strong id="profileBusinessName">—</strong></div>
+              <div class="profile-detail"><small>Account type</small><strong id="profileAccountType">—</strong></div>
+              <div class="profile-detail"><small>Verification status</small><strong id="profileVerification">—</strong></div>
+            </div>
+          </div>
+        </section>
 
       </main>
 
@@ -832,6 +1006,142 @@
       "https://ep-old-feather-be20j6a6.neonauth.c-9.us-east-2.aws.neon.tech/neondb/auth";
 
     const auth = createAuthClient(AUTH_URL);
+
+    let authToken = null;
+    let landlordData = null;
+    let profilePhotoUrl = null;
+
+    function photoPlaceholder() {
+      return '<span class="avatar-placeholder">♙</span>';
+    }
+
+    function setPhotoElements(url) {
+      profilePhotoUrl = url || null;
+      const top = document.getElementById("topProfilePhoto");
+      const preview = document.getElementById("profilePhotoPreview");
+
+      if (url) {
+        top.innerHTML = `<img src="${url}" alt="Landlord profile photo">`;
+        preview.innerHTML = `<img src="${url}" alt="Your profile photo">`;
+      } else {
+        top.innerHTML = photoPlaceholder();
+        preview.innerHTML = photoPlaceholder();
+      }
+    }
+
+    function updateProfileDetails(landlord) {
+      landlordData = landlord || {};
+      document.getElementById("profileFullName").textContent =
+        landlordData.full_name || "—";
+      document.getElementById("profileBusinessName").textContent =
+        landlordData.business_name || "Not provided";
+      document.getElementById("profileAccountType").textContent =
+        landlordData.account_type || "—";
+      document.getElementById("profileVerification").textContent =
+        landlordData.verification_status || "—";
+      setPhotoElements(landlordData.profile_photo_url || null);
+    }
+
+    async function refreshLandlordProfile() {
+      const response = await fetch("/api/landlord/me", {
+        headers: { Authorization: `Bearer ${authToken}` }
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success || !result.landlord) {
+        throw new Error(result.message || "Could not refresh your profile.");
+      }
+      updateProfileDetails(result.landlord);
+      return result.landlord;
+    }
+
+    async function uploadProfilePhoto(file) {
+      const status = document.getElementById("photoStatus");
+      if (!file) return;
+
+      const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+      if (!allowedTypes.includes(file.type)) {
+        status.textContent = "Please choose a JPG, PNG or WebP image.";
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        status.textContent = "The image is larger than 5 MB. Please choose a smaller file.";
+        return;
+      }
+
+      status.textContent = "Uploading your photo securely. Please wait...";
+      const reader = new FileReader();
+
+      reader.onerror = () => {
+        status.textContent = "The selected image could not be read. Please try again.";
+      };
+
+      reader.onload = async () => {
+        try {
+          const response = await fetch("/api/landlord/profile-photo", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${authToken}`
+            },
+            body: JSON.stringify({
+              image: reader.result,
+              contentType: file.type
+            })
+          });
+          const result = await response.json();
+          if (!response.ok || !result.success) {
+            throw new Error(result.message || "Photo upload failed.");
+          }
+          await refreshLandlordProfile();
+          status.textContent = "Your profile photo has been saved.";
+        } catch (error) {
+          console.error("Profile photo upload failed:", error);
+          status.textContent = error.message || "Photo upload failed. Please try again.";
+        } finally {
+          document.getElementById("profilePhotoInput").value = "";
+        }
+      };
+
+      reader.readAsDataURL(file);
+    }
+
+    async function removeProfilePhoto() {
+      if (!profilePhotoUrl) {
+        document.getElementById("photoStatus").textContent = "You have not uploaded a profile photo.";
+        return;
+      }
+      if (!window.confirm("Remove your profile photo?")) return;
+
+      const status = document.getElementById("photoStatus");
+      status.textContent = "Removing your photo...";
+      try {
+        const response = await fetch("/api/landlord/profile-photo", {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${authToken}` }
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "Could not remove your photo.");
+        }
+        setPhotoElements(null);
+        status.textContent = "Your profile photo has been removed.";
+      } catch (error) {
+        console.error("Profile photo removal failed:", error);
+        status.textContent = error.message || "Could not remove your photo.";
+      }
+    }
+
+    document.getElementById("choosePhotoBtn").addEventListener("click", () => {
+      document.getElementById("profilePhotoInput").click();
+    });
+    document.getElementById("changePhotoBtn").addEventListener("click", () => {
+      document.getElementById("profilePhotoInput").click();
+    });
+    document.getElementById("profilePhotoInput").addEventListener("change", event => {
+      uploadProfilePhoto(event.target.files?.[0]);
+    });
+    document.getElementById("removePhotoBtn").addEventListener("click", removeProfilePhoto);
+    document.getElementById("topProfilePhoto").addEventListener("click", () => showPage("profile"));
 
     const sectionInfo = {
       properties: {
@@ -1046,6 +1356,18 @@
       document.getElementById("topPageTitle").textContent =
         info ? info.title : "DASHBOARD OVERVIEW";
 
+      if (page === "profile") {
+        refreshLandlordProfile().catch(error => {
+          console.error("Could not refresh landlord profile:", error);
+          document.getElementById("photoStatus").textContent =
+            "Your profile is shown, but the latest photo could not be refreshed.";
+        });
+        document.getElementById("sidebar").classList.remove("open");
+        document.getElementById("mobileOverlay").classList.remove("show");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+
       if (info) {
         selectedSection.innerHTML = `
           <div class="section-heading">
@@ -1139,6 +1461,7 @@
         if (!token) {
           throw new Error("No authentication token was returned.");
         }
+        authToken = token;
 
         const response = await fetch("/api/landlord/me", {
           headers: {
@@ -1156,6 +1479,8 @@
 
         const fullName =
           result.landlord.full_name || "Landlord";
+
+        updateProfileDetails(result.landlord);
 
         document.getElementById("landlordName").textContent =
           "Welcome, " + fullName + "!";
