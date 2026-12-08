@@ -5,7 +5,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#090909">
-
   <title>Landlord Dashboard | RENTAL CONNECT SA</title>
 
   <style>
@@ -22,9 +21,7 @@
       --green: #39b879;
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -33,14 +30,10 @@
       font-family: Arial, sans-serif;
     }
 
-    button {
-      font: inherit;
-      cursor: pointer;
-    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
 
-    .app {
-      min-height: 100vh;
-    }
+    .app { min-height: 100vh; }
 
     /* SIDEBAR */
 
@@ -178,9 +171,7 @@
       font-weight: bold;
     }
 
-    .signout:hover {
-      background: #302718;
-    }
+    .signout:hover { background: #302718; }
 
     .menu-toggle {
       display: none;
@@ -267,8 +258,12 @@
       font-size: 12px;
     }
 
-    .gold-button:hover {
-      background: var(--gold-light);
+    .gold-button:hover { background: var(--gold-light); }
+
+    .gold-button:disabled,
+    .secondary-button:disabled {
+      opacity: .55;
+      cursor: not-allowed;
     }
 
     /* STATISTICS */
@@ -293,9 +288,7 @@
       align-items: center;
     }
 
-    .stat-icon {
-      font-size: 21px;
-    }
+    .stat-icon { font-size: 21px; }
 
     .stat-value {
       font-size: 25px;
@@ -427,13 +420,8 @@
 
     /* PAGE SWITCHING */
 
-    .page-section {
-      display: none;
-    }
-
-    .page-section.active {
-      display: block;
-    }
+    .page-section { display: none; }
+    .page-section.active { display: block; }
 
     /* LOADING AND ERROR */
 
@@ -454,16 +442,11 @@
       border-radius: 12px;
     }
 
-    #dashboard {
-      display: none;
-    }
+    #dashboard { display: none; }
+    .mobile-overlay { display: none; }
 
-    .mobile-overlay {
-      display: none;
-    }
+    /* PROFILE PHOTO */
 
-
-    /* LANDLORD PROFILE PHOTO */
     .profile-avatar-button {
       width: 38px;
       height: 38px;
@@ -532,9 +515,7 @@
       font-weight: bold;
     }
 
-    .secondary-button:hover {
-      border-color: var(--gold);
-    }
+    .secondary-button:hover { border-color: var(--gold); }
 
     .danger-button {
       background: transparent;
@@ -546,9 +527,7 @@
       font-weight: bold;
     }
 
-    .danger-button:hover {
-      background: #321919;
-    }
+    .danger-button:hover { background: #321919; }
 
     .profile-help {
       color: var(--muted);
@@ -563,6 +542,8 @@
       color: var(--gold-light);
       font-size: 12px;
     }
+
+    /* PROFILE DETAILS */
 
     .profile-details {
       display: grid;
@@ -593,80 +574,129 @@
       overflow-wrap: anywhere;
     }
 
+    /* PROFILE EDIT FORM */
+
+    .profile-form {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      margin-top: 20px;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .form-field.full-width {
+      grid-column: 1 / -1;
+    }
+
+    .form-field label {
+      color: #ddd;
+      font-size: 11px;
+      font-weight: bold;
+    }
+
+    .form-field input {
+      width: 100%;
+      min-width: 0;
+      padding: 13px 14px;
+      border-radius: 6px;
+      border: 1px solid #414141;
+      background: #101010;
+      color: #fff;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .form-field input:focus {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 2px rgba(214,173,85,.12);
+    }
+
+    .form-field input[readonly] {
+      color: #999;
+      background: #1b1b1b;
+      cursor: not-allowed;
+    }
+
+    .field-help {
+      color: #858585;
+      font-size: 10px;
+      line-height: 1.5;
+    }
+
+    .profile-form-actions {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 5px;
+    }
+
+    #profileSaveStatus {
+      min-height: 18px;
+      color: var(--gold-light);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    #profileSaveStatus.success { color: #6bd49c; }
+    #profileSaveStatus.error { color: #ff8585; }
+
+    .readonly-note {
+      margin-top: 18px;
+      padding: 13px;
+      border: 1px solid #393126;
+      background: #201b13;
+      border-radius: 7px;
+      color: #c8b991;
+      font-size: 11px;
+      line-height: 1.7;
+    }
+
     /* RESPONSIVE */
 
     @media (max-width: 1050px) {
-      .stats-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
-
+      .stats-grid,
       .actions-grid {
         grid-template-columns: repeat(2, 1fr);
       }
     }
 
     @media (max-width: 700px) {
-      .sidebar {
-        transform: translateX(-100%);
-      }
-
-      .sidebar.open {
-        transform: translateX(0);
-      }
-
-      .main {
-        margin-left: 0;
-      }
-
-      .menu-toggle {
-        display: block;
-      }
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .main { margin-left: 0; }
+      .menu-toggle { display: block; }
 
       .topbar {
         height: 64px;
         padding: 0 15px;
       }
 
-      .account-label {
-        display: none;
-      }
+      .account-label { display: none; }
+      .content { padding: 17px; }
 
-      .content {
-        padding: 17px;
-      }
+      .welcome { padding: 23px 19px; }
 
-      .welcome {
-        padding: 23px 19px;
-      }
-
-      .stats-grid {
-        gap: 10px;
-      }
+      .stats-grid { gap: 10px; }
 
       .stat-card {
         padding: 15px;
         min-height: 125px;
       }
 
-      .stat-value {
-        font-size: 21px;
-      }
+      .stat-value { font-size: 21px; }
+      .actions-grid { gap: 10px; }
+      .action-card { padding: 15px; }
 
-      .actions-grid {
-        gap: 10px;
-      }
-
-      .action-card {
-        padding: 15px;
-      }
-
-      .section-heading {
-        align-items: flex-start;
-      }
-
-      .feature-list {
-        grid-template-columns: 1fr;
-      }
+      .section-heading { align-items: flex-start; }
+      .feature-list { grid-template-columns: 1fr; }
 
       .mobile-overlay.show {
         display: block;
@@ -674,6 +704,22 @@
         inset: 0;
         background: rgba(0,0,0,.7);
         z-index: 90;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .profile-form,
+      .profile-details {
+        grid-template-columns: 1fr;
+      }
+
+      .profile-form-actions {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .profile-form-actions button {
+        width: 100%;
       }
     }
 
@@ -705,7 +751,6 @@
 
   <div id="dashboard" class="app">
 
-    <!-- MOBILE OVERLAY -->
     <div class="mobile-overlay" id="mobileOverlay"></div>
 
     <!-- SIDEBAR -->
@@ -849,36 +894,28 @@
           <div class="stats-grid">
 
             <div class="stat-card">
-              <div class="stat-top">
-                <span class="stat-icon">⌂</span>
-              </div>
+              <div class="stat-top"><span class="stat-icon">⌂</span></div>
               <div class="stat-value">—</div>
               <div class="stat-label">Total Properties</div>
               <div class="stat-note">Live property statistics coming soon</div>
             </div>
 
             <div class="stat-card">
-              <div class="stat-top">
-                <span class="stat-icon">✉</span>
-              </div>
+              <div class="stat-top"><span class="stat-icon">✉</span></div>
               <div class="stat-value">—</div>
               <div class="stat-label">New Enquiries</div>
               <div class="stat-note">Live enquiry statistics coming soon</div>
             </div>
 
             <div class="stat-card">
-              <div class="stat-top">
-                <span class="stat-icon">▣</span>
-              </div>
+              <div class="stat-top"><span class="stat-icon">▣</span></div>
               <div class="stat-value">—</div>
               <div class="stat-label">Viewing Requests</div>
               <div class="stat-note">Live viewing statistics coming soon</div>
             </div>
 
             <div class="stat-card">
-              <div class="stat-top">
-                <span class="stat-icon">R</span>
-              </div>
+              <div class="stat-top"><span class="stat-icon">R</span></div>
               <div class="stat-value">—</div>
               <div class="stat-label">Monthly Rental Income</div>
               <div class="stat-note">Financial tracking coming soon</div>
@@ -951,50 +988,184 @@
         <section class="page-section" id="page-maintenance"></section>
         <section class="page-section" id="page-documents"></section>
         <section class="page-section" id="page-notifications"></section>
+
+        <!-- MY PROFILE -->
         <section class="page-section" id="page-profile">
+
           <div class="section-heading">
             <div>
               <h2>My Profile</h2>
               <p>Manage your landlord account and profile photograph.</p>
             </div>
           </div>
+
+          <!-- PROFILE PHOTO -->
           <div class="panel">
+
             <div class="profile-photo-layout">
-              <div class="profile-photo-preview" id="profilePhotoPreview" aria-label="Profile photo preview">
+
+              <div class="profile-photo-preview" id="profilePhotoPreview"
+                   aria-label="Profile photo preview">
                 <span class="avatar-placeholder">♙</span>
               </div>
+
               <div>
                 <h3>Profile photograph</h3>
+
                 <p class="profile-help">
-                  Add an optional head-and-shoulders photograph so tenants can recognise you.
-                  Your photo is stored privately and is only displayed through a secure temporary link.
+                  Add an optional head-and-shoulders photograph so tenants
+                  can recognise you. Your photo is stored privately and is
+                  only displayed through a secure temporary link.
                 </p>
+
                 <div class="profile-photo-actions">
-                  <button class="gold-button" id="choosePhotoBtn" type="button">UPLOAD PHOTO</button>
-                  <button class="secondary-button" id="changePhotoBtn" type="button">CHANGE PHOTO</button>
-                  <button class="danger-button" id="removePhotoBtn" type="button">REMOVE PHOTO</button>
+                  <button class="gold-button" id="choosePhotoBtn" type="button">
+                    UPLOAD PHOTO
+                  </button>
+
+                  <button class="secondary-button" id="changePhotoBtn" type="button">
+                    CHANGE PHOTO
+                  </button>
+
+                  <button class="danger-button" id="removePhotoBtn" type="button">
+                    REMOVE PHOTO
+                  </button>
                 </div>
-                <input id="profilePhotoInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+
+                <input id="profilePhotoInput" type="file"
+                       accept="image/jpeg,image/png,image/webp" hidden>
+
                 <div id="photoStatus" role="status" aria-live="polite"></div>
-                <div class="profile-help">Accepted formats: JPG, PNG or WebP. Maximum file size: 5 MB. A photo is completely optional.</div>
+
+                <div class="profile-help">
+                  Accepted formats: JPG, PNG or WebP. Maximum file size:
+                  5 MB. A photo is completely optional.
+                </div>
               </div>
+
             </div>
           </div>
+
+          <!-- EDIT PERSONAL PROFILE -->
           <div class="panel">
-            <h3>Account information</h3>
-            <div class="profile-details">
-              <div class="profile-detail"><small>Full name</small><strong id="profileFullName">—</strong></div>
-              <div class="profile-detail"><small>Business name</small><strong id="profileBusinessName">—</strong></div>
-              <div class="profile-detail"><small>Account type</small><strong id="profileAccountType">—</strong></div>
-              <div class="profile-detail"><small>Verification status</small><strong id="profileVerification">—</strong></div>
-            </div>
+
+            <h3>Edit your personal and business details</h3>
+
+            <p>
+              Keep your contact information up to date so prospective
+              tenants can identify and contact you.
+            </p>
+
+            <form id="landlordProfileForm" class="profile-form">
+
+              <div class="form-field">
+                <label for="editFullName">Full name *</label>
+                <input
+                  type="text"
+                  id="editFullName"
+                  name="full_name"
+                  maxlength="120"
+                  autocomplete="name"
+                  placeholder="Enter your full name"
+                  required
+                >
+              </div>
+
+              <div class="form-field">
+                <label for="editPhone">Phone number</label>
+                <input
+                  type="tel"
+                  id="editPhone"
+                  name="phone"
+                  maxlength="30"
+                  autocomplete="tel"
+                  placeholder="Enter your contact number"
+                >
+                <span class="field-help">
+                  Use a number where tenants can reach you.
+                </span>
+              </div>
+
+              <div class="form-field full-width">
+                <label for="editBusinessName">Business name</label>
+                <input
+                  type="text"
+                  id="editBusinessName"
+                  name="business_name"
+                  maxlength="150"
+                  autocomplete="organization"
+                  placeholder="Enter your business name (optional)"
+                >
+                <span class="field-help">
+                  If you rent out properties as an individual, you may leave this blank.
+                </span>
+              </div>
+
+              <div class="profile-form-actions">
+                <button class="gold-button" id="saveProfileBtn" type="submit">
+                  SAVE CHANGES
+                </button>
+
+                <button class="secondary-button" id="resetProfileBtn" type="button">
+                  RESET
+                </button>
+              </div>
+
+              <div id="profileSaveStatus"
+                   class="full-width"
+                   role="status"
+                   aria-live="polite"></div>
+
+            </form>
+
           </div>
+
+          <!-- READ-ONLY ACCOUNT INFORMATION -->
+          <div class="panel">
+
+            <h3>Account information</h3>
+
+            <p>
+              These details are managed by the platform and cannot be
+              changed through this profile form.
+            </p>
+
+            <div class="profile-details">
+
+              <div class="profile-detail">
+                <small>Email address</small>
+                <strong id="profileEmail">—</strong>
+              </div>
+
+              <div class="profile-detail">
+                <small>Account type</small>
+                <strong id="profileAccountType">—</strong>
+              </div>
+
+              <div class="profile-detail">
+                <small>Verification status</small>
+                <strong id="profileVerification">—</strong>
+              </div>
+
+              <div class="profile-detail">
+                <small>Account role</small>
+                <strong id="profileRole">Landlord</strong>
+              </div>
+
+            </div>
+
+            <div class="readonly-note">
+              Your email address, account type and verification status
+              are protected account information. Contact platform support
+              if any of these details need to be corrected.
+            </div>
+
+          </div>
+
         </section>
 
       </main>
-
     </div>
-
   </div>
 
   <script type="module">
@@ -1017,6 +1188,7 @@
 
     function setPhotoElements(url) {
       profilePhotoUrl = url || null;
+
       const top = document.getElementById("topProfilePhoto");
       const preview = document.getElementById("profilePhotoPreview");
 
@@ -1031,48 +1203,205 @@
 
     function updateProfileDetails(landlord) {
       landlordData = landlord || {};
-      document.getElementById("profileFullName").textContent =
-        landlordData.full_name || "—";
-      document.getElementById("profileBusinessName").textContent =
-        landlordData.business_name || "Not provided";
+
+      document.getElementById("profileEmail").textContent =
+        landlordData.email || "—";
+
       document.getElementById("profileAccountType").textContent =
         landlordData.account_type || "—";
+
       document.getElementById("profileVerification").textContent =
         landlordData.verification_status || "—";
+
+      document.getElementById("profileRole").textContent =
+        landlordData.role || "Landlord";
+
+      document.getElementById("editFullName").value =
+        landlordData.full_name || "";
+
+      document.getElementById("editPhone").value =
+        landlordData.phone || "";
+
+      document.getElementById("editBusinessName").value =
+        landlordData.business_name || "";
+
       setPhotoElements(landlordData.profile_photo_url || null);
+
+      document.getElementById("landlordName").textContent =
+        "Welcome, " + (landlordData.full_name || "Landlord") + "!";
+
+      document.getElementById("topAccountName").textContent =
+        landlordData.full_name || "Landlord Account";
     }
 
     async function refreshLandlordProfile() {
       const response = await fetch("/api/landlord/me", {
-        headers: { Authorization: `Bearer ${authToken}` }
+        headers: {
+          Authorization: `Bearer ${authToken}`
+        }
       });
+
       const result = await response.json();
+
       if (!response.ok || !result.success || !result.landlord) {
-        throw new Error(result.message || "Could not refresh your profile.");
+        throw new Error(
+          result.message || "Could not refresh your profile."
+        );
       }
+
       updateProfileDetails(result.landlord);
       return result.landlord;
     }
 
+    // SAVE PROFILE DETAILS
+    async function saveLandlordProfile(event) {
+      event.preventDefault();
+
+      const status = document.getElementById("profileSaveStatus");
+      const saveButton = document.getElementById("saveProfileBtn");
+      const resetButton = document.getElementById("resetProfileBtn");
+
+      const fullName =
+        document.getElementById("editFullName").value.trim();
+
+      const phone =
+        document.getElementById("editPhone").value.trim();
+
+      const businessName =
+        document.getElementById("editBusinessName").value.trim();
+
+      status.className = "full-width";
+      status.textContent = "";
+
+      if (!fullName) {
+        status.classList.add("error");
+        status.textContent = "Please enter your full name.";
+        document.getElementById("editFullName").focus();
+        return;
+      }
+
+      if (fullName.length > 120) {
+        status.classList.add("error");
+        status.textContent = "Your full name must be 120 characters or fewer.";
+        return;
+      }
+
+      if (phone.length > 30) {
+        status.classList.add("error");
+        status.textContent = "Your phone number must be 30 characters or fewer.";
+        return;
+      }
+
+      if (businessName.length > 150) {
+        status.classList.add("error");
+        status.textContent = "Your business name must be 150 characters or fewer.";
+        return;
+      }
+
+      saveButton.disabled = true;
+      resetButton.disabled = true;
+      saveButton.textContent = "SAVING...";
+
+      status.textContent = "Saving your profile. Please wait...";
+
+      try {
+        const response = await fetch("/api/landlord/profile", {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${authToken}`
+          },
+          body: JSON.stringify({
+            full_name: fullName,
+            phone: phone,
+            business_name: businessName
+          })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error(
+            result.message || "Your profile could not be updated."
+          );
+        }
+
+        if (result.landlord) {
+          updateProfileDetails(result.landlord);
+        } else {
+          await refreshLandlordProfile();
+        }
+
+        status.className = "full-width success";
+        status.textContent =
+          result.message || "Your profile has been updated successfully.";
+
+      } catch (error) {
+        console.error("Profile update failed:", error);
+
+        status.className = "full-width error";
+        status.textContent =
+          error.message || "Could not save your profile. Please try again.";
+
+      } finally {
+        saveButton.disabled = false;
+        resetButton.disabled = false;
+        saveButton.textContent = "SAVE CHANGES";
+      }
+    }
+
+    document.getElementById("landlordProfileForm")
+      .addEventListener("submit", saveLandlordProfile);
+
+    document.getElementById("resetProfileBtn")
+      .addEventListener("click", () => {
+        if (!landlordData) return;
+
+        document.getElementById("editFullName").value =
+          landlordData.full_name || "";
+
+        document.getElementById("editPhone").value =
+          landlordData.phone || "";
+
+        document.getElementById("editBusinessName").value =
+          landlordData.business_name || "";
+
+        const status = document.getElementById("profileSaveStatus");
+        status.className = "full-width";
+        status.textContent = "Your unsaved changes have been reset.";
+      });
+
+    // UPLOAD PROFILE PHOTO
     async function uploadProfilePhoto(file) {
       const status = document.getElementById("photoStatus");
       if (!file) return;
 
-      const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+      const allowedTypes = [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+      ];
+
       if (!allowedTypes.includes(file.type)) {
-        status.textContent = "Please choose a JPG, PNG or WebP image.";
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        status.textContent = "The image is larger than 5 MB. Please choose a smaller file.";
+        status.textContent =
+          "Please choose a JPG, PNG or WebP image.";
         return;
       }
 
-      status.textContent = "Uploading your photo securely. Please wait...";
+      if (file.size > 5 * 1024 * 1024) {
+        status.textContent =
+          "The image is larger than 5 MB. Please choose a smaller file.";
+        return;
+      }
+
+      status.textContent =
+        "Uploading your photo securely. Please wait...";
+
       const reader = new FileReader();
 
       reader.onerror = () => {
-        status.textContent = "The selected image could not be read. Please try again.";
+        status.textContent =
+          "The selected image could not be read. Please try again.";
       };
 
       reader.onload = async () => {
@@ -1088,15 +1417,26 @@
               contentType: file.type
             })
           });
+
           const result = await response.json();
+
           if (!response.ok || !result.success) {
-            throw new Error(result.message || "Photo upload failed.");
+            throw new Error(
+              result.message || "Photo upload failed."
+            );
           }
+
           await refreshLandlordProfile();
-          status.textContent = "Your profile photo has been saved.";
+
+          status.textContent =
+            "Your profile photo has been saved.";
+
         } catch (error) {
           console.error("Profile photo upload failed:", error);
-          status.textContent = error.message || "Photo upload failed. Please try again.";
+
+          status.textContent =
+            error.message || "Photo upload failed. Please try again.";
+
         } finally {
           document.getElementById("profilePhotoInput").value = "";
         }
@@ -1105,45 +1445,76 @@
       reader.readAsDataURL(file);
     }
 
+    // REMOVE PROFILE PHOTO
     async function removeProfilePhoto() {
       if (!profilePhotoUrl) {
-        document.getElementById("photoStatus").textContent = "You have not uploaded a profile photo.";
+        document.getElementById("photoStatus").textContent =
+          "You have not uploaded a profile photo.";
         return;
       }
+
       if (!window.confirm("Remove your profile photo?")) return;
 
       const status = document.getElementById("photoStatus");
       status.textContent = "Removing your photo...";
+
       try {
         const response = await fetch("/api/landlord/profile-photo", {
           method: "DELETE",
-          headers: { Authorization: `Bearer ${authToken}` }
+          headers: {
+            Authorization: `Bearer ${authToken}`
+          }
         });
+
         const result = await response.json();
+
         if (!response.ok || !result.success) {
-          throw new Error(result.message || "Could not remove your photo.");
+          throw new Error(
+            result.message || "Could not remove your photo."
+          );
         }
+
         setPhotoElements(null);
-        status.textContent = "Your profile photo has been removed.";
+
+        if (landlordData) {
+          landlordData.profile_photo_url = null;
+        }
+
+        status.textContent =
+          "Your profile photo has been removed.";
+
       } catch (error) {
         console.error("Profile photo removal failed:", error);
-        status.textContent = error.message || "Could not remove your photo.";
+
+        status.textContent =
+          error.message || "Could not remove your photo.";
       }
     }
 
-    document.getElementById("choosePhotoBtn").addEventListener("click", () => {
-      document.getElementById("profilePhotoInput").click();
-    });
-    document.getElementById("changePhotoBtn").addEventListener("click", () => {
-      document.getElementById("profilePhotoInput").click();
-    });
-    document.getElementById("profilePhotoInput").addEventListener("change", event => {
-      uploadProfilePhoto(event.target.files?.[0]);
-    });
-    document.getElementById("removePhotoBtn").addEventListener("click", removeProfilePhoto);
-    document.getElementById("topProfilePhoto").addEventListener("click", () => showPage("profile"));
+    document.getElementById("choosePhotoBtn")
+      .addEventListener("click", () => {
+        document.getElementById("profilePhotoInput").click();
+      });
 
+    document.getElementById("changePhotoBtn")
+      .addEventListener("click", () => {
+        document.getElementById("profilePhotoInput").click();
+      });
+
+    document.getElementById("profilePhotoInput")
+      .addEventListener("change", event => {
+        uploadProfilePhoto(event.target.files?.[0]);
+      });
+
+    document.getElementById("removePhotoBtn")
+      .addEventListener("click", removeProfilePhoto);
+
+    document.getElementById("topProfilePhoto")
+      .addEventListener("click", () => showPage("profile"));
+
+    // DASHBOARD SECTIONS
     const sectionInfo = {
+
       properties: {
         title: "MY PROPERTIES",
         icon: "⌂",
@@ -1313,21 +1684,8 @@
           "Payment reminders",
           "Maintenance updates"
         ]
-      },
-
-      profile: {
-        title: "MY PROFILE",
-        icon: "♙",
-        heading: "Landlord Account Settings",
-        description: "Manage your personal landlord profile and account information.",
-        features: [
-          "Personal information",
-          "Contact details",
-          "Landlord verification status",
-          "Account security",
-          "Password and sign-in settings"
-        ]
       }
+
     };
 
     function showPage(page) {
@@ -1354,16 +1712,21 @@
       const info = sectionInfo[page];
 
       document.getElementById("topPageTitle").textContent =
-        info ? info.title : "DASHBOARD OVERVIEW";
+        page === "profile"
+          ? "MY PROFILE"
+          : info ? info.title : "DASHBOARD OVERVIEW";
 
       if (page === "profile") {
         refreshLandlordProfile().catch(error => {
           console.error("Could not refresh landlord profile:", error);
+
           document.getElementById("photoStatus").textContent =
             "Your profile is shown, but the latest photo could not be refreshed.";
         });
+
         document.getElementById("sidebar").classList.remove("open");
         document.getElementById("mobileOverlay").classList.remove("show");
+
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
@@ -1425,16 +1788,19 @@
       });
     });
 
-    document.getElementById("menuToggle").addEventListener("click", () => {
-      document.getElementById("sidebar").classList.toggle("open");
-      document.getElementById("mobileOverlay").classList.toggle("show");
-    });
+    document.getElementById("menuToggle")
+      .addEventListener("click", () => {
+        document.getElementById("sidebar").classList.toggle("open");
+        document.getElementById("mobileOverlay").classList.toggle("show");
+      });
 
-    document.getElementById("mobileOverlay").addEventListener("click", () => {
-      document.getElementById("sidebar").classList.remove("open");
-      document.getElementById("mobileOverlay").classList.remove("show");
-    });
+    document.getElementById("mobileOverlay")
+      .addEventListener("click", () => {
+        document.getElementById("sidebar").classList.remove("open");
+        document.getElementById("mobileOverlay").classList.remove("show");
+      });
 
+    // VERIFY LANDLORD ACCOUNT
     async function verifyLandlord() {
       try {
         const sessionResult = await auth.getSession();
@@ -1461,6 +1827,7 @@
         if (!token) {
           throw new Error("No authentication token was returned.");
         }
+
         authToken = token;
 
         const response = await fetch("/api/landlord/me", {
@@ -1477,16 +1844,7 @@
           );
         }
 
-        const fullName =
-          result.landlord.full_name || "Landlord";
-
         updateProfileDetails(result.landlord);
-
-        document.getElementById("landlordName").textContent =
-          "Welcome, " + fullName + "!";
-
-        document.getElementById("topAccountName").textContent =
-          fullName;
 
         document.getElementById("loading").style.display = "none";
         document.getElementById("dashboard").style.display = "block";
@@ -1502,6 +1860,7 @@
       }
     }
 
+    // SIGN OUT
     async function signOut() {
       try {
         await auth.signOut();
@@ -1512,15 +1871,11 @@
       window.location.replace("/");
     }
 
-    document.getElementById("signOutBtn").addEventListener(
-      "click",
-      signOut
-    );
+    document.getElementById("signOutBtn")
+      .addEventListener("click", signOut);
 
-    document.getElementById("sidebarSignOut").addEventListener(
-      "click",
-      signOut
-    );
+    document.getElementById("sidebarSignOut")
+      .addEventListener("click", signOut);
 
     verifyLandlord();
 
