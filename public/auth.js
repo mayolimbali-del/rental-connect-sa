@@ -538,11 +538,15 @@ async function handleSubmit(event) {
       const sessionResult = await auth.getSession();
       const session = sessionResult?.data ?? sessionResult;
 
-      if (session?.user) {
+     if (session?.user) {
         pendingPassword = "";
+
+        await updateAuthNavigation();
+
         showMessage(
           "Welcome, " + (session.user.name || session.user.email) + "!"
         );
+
         setTimeout(closeAuth, 1800);
       } else {
         showMessage("Sign-in could not be confirmed. Please try again.");
