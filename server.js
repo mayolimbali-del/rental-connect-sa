@@ -5,16 +5,29 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const path = require("path");
+const crypto = require("crypto");
 const { Pool } = require("pg");
 
+const {
+  S3Client,
+  PutObjectCommand,
+  GetObjectCommand,
+  DeleteObjectCommand
+} = require("@aws-sdk/client-s3");
+
+const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
+
 const app = express();
+
+const BUCKET = "rental-connect-media";
+const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
 
 app.use(helmet({
   contentSecurityPolicy: false
 }));
 
 app.use(cors());
-app.use(express.json({ limit: "2mb" }));
+app.use(express.json({ limit: "7mb" }));
 
 // Neon PostgreSQL connection
 const pool = new Pool({
@@ -23,6 +36,56 @@ const pool = new Pool({
     rejectUnauthorized: false
   }
 });
+
+// Neon private object storage
+let s3Client;
+
+function getS3Client() {
+  if (!s3Client) {
+    const required = [
+      "AWS_ENDPOINT_URL_S3",
+      "AWS_ACCESS_KEY_ID",
+      "AWS_SECRET_ACCESS_KEY",
+      "AWS_REGION"
+    ];
+
+    for (const name of required) {
+      if (!process.env[name]) {
+        throw new Error(
+          `Missing storage environment variable: ${name}`
+        );
+      }
+    }
+
+    s3Client = new S3Client({
+      endpoint: process.env.AWS_ENDPOINT_URL_S3,
+      region: process.env.AWS_REGION,
+      forcePathStyle: true,
+      credentials: {
+        accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY
+      }
+    });
+  }
+
+  return s3Client;
+}
+
+// Generate temporary private image URL
+async function createPhotoUrl(objectKey) {
+  if (!objectKey) return null;
+
+  const command = new GetObjectCommand({
+    Bucket: BUCKET,
+    Key: objectKey
+  });
+
+  return getSignedUrl(
+    getS3Client(),
+    command,
+    { expiresIn: 300 }
+  );
+}
 
 // Cached authentication tools and signing keys
 let joseModule;
@@ -36,7 +99,7 @@ async function getJose() {
   return joseModule;
 }
 
-// Verify the signed Neon Auth token
+// Verify signed Neon Auth token
 async function verifyAuthToken(token) {
   const jwksUrl = process.env.NEON_AUTH_JWKS_URL;
   const issuer = process.env.NEON_AUTH_ISSUER;
@@ -52,7 +115,7 @@ async function verifyAuthToken(token) {
   }
 
   const { payload } = await jwtVerify(token, remoteJwks, {
-    issuer: issuer
+    issuer
   });
 
   return payload;
@@ -89,8 +152,8 @@ async function requireAuth(req, res, next) {
     }
 
     req.authUserId = payload.sub;
-
     next();
+
   } catch (error) {
     console.error(
       "Authentication verification failed:",
@@ -118,7 +181,8 @@ async function requireLandlord(req, res, next) {
         lp.id AS landlord_profile_id,
         lp.business_name,
         lp.account_type,
-        lp.verification_status
+        lp.verification_status,
+        lp.profile_photo_url
       FROM public.users u
       INNER JOIN public.landlord_profiles lp
         ON lp.user_id = u.id
@@ -137,12 +201,92 @@ async function requireLandlord(req, res, next) {
     }
 
     req.landlord = result.rows[0];
-
     next();
+
   } catch (error) {
     console.error("Landlord verification error:", error.message);
     next(error);
   }
+}
+
+// Validate uploaded image
+function validateImage(buffer, contentType) {
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+    return false;
+  }
+
+  if (buffer.length > MAX_PHOTO_SIZE) {
+    return false;
+  }
+
+  if (
+    contentType === "image/jpeg" &&
+    buffer[0] === 0xff &&
+    buffer[1] === 0xd8 &&
+    buffer[2] === 0xff
+  ) {
+    return true;
+  }
+
+  if (
+    contentType === "image/png" &&
+    buffer.subarray(0, 8).equals(
+      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+    )
+  ) {
+    return true;
+  }
+
+  if (
+    contentType === "image/webp" &&
+    buffer.toString("ascii", 0, 4) === "RIFF" &&
+    buffer.toString("ascii", 8, 12) === "WEBP"
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+// Read and validate image data
+function readImage(body) {
+  let contentType = body.contentType;
+  let base64 = body.image;
+
+  if (typeof base64 !== "string") {
+    throw new Error("Please select a profile photo.");
+  }
+
+  const dataUrl = base64.match(
+    /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/i
+  );
+
+  if (dataUrl) {
+    contentType = dataUrl[1].toLowerCase();
+    base64 = dataUrl[2];
+  }
+
+  if (
+    !["image/jpeg", "image/png", "image/webp"].includes(contentType)
+  ) {
+    throw new Error("Only JPG, PNG and WebP images are accepted.");
+  }
+
+  if (
+    base64.length > 7 * 1024 * 1024 ||
+    !/^[A-Za-z0-9+/]+={0,2}$/.test(base64) ||
+    base64.length % 4 !== 0
+  ) {
+    throw new Error("The uploaded image is invalid or too large.");
+  }
+
+  const buffer = Buffer.from(base64, "base64");
+
+  if (!validateImage(buffer, contentType)) {
+    throw new Error("The image format is invalid or exceeds 5 MB.");
+  }
+
+  return { buffer, contentType };
 }
 
 // Database health check
@@ -155,6 +299,7 @@ app.get("/api/health", async (req, res) => {
       message: "RENTAL CONNECT SA backend is running",
       database: "Connected"
     });
+
   } catch (error) {
     console.error("Database connection error:", error.message);
 
@@ -165,20 +310,160 @@ app.get("/api/health", async (req, res) => {
   }
 });
 
-// Secure landlord dashboard account endpoint
+// Secure landlord account endpoint
 app.get(
   "/api/landlord/me",
   requireAuth,
   requireLandlord,
-  (req, res) => {
-    res.json({
-      success: true,
-      landlord: req.landlord
-    });
+  async (req, res, next) => {
+    try {
+      const landlord = { ...req.landlord };
+
+      landlord.profile_photo_url = await createPhotoUrl(
+        landlord.profile_photo_url
+      );
+
+      res.json({
+        success: true,
+        landlord
+      });
+
+    } catch (error) {
+      next(error);
+    }
   }
 );
 
-// Serve the public website
+// Upload or replace landlord profile photo
+app.post(
+  "/api/landlord/profile-photo",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    let newObjectKey;
+
+    try {
+      const { buffer, contentType } = readImage(req.body);
+
+      const extensions = {
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp"
+      };
+
+      newObjectKey =
+        `landlord-profile-photos/${req.landlord.landlord_profile_id}/` +
+        `${crypto.randomUUID()}.${extensions[contentType]}`;
+
+      await getS3Client().send(
+        new PutObjectCommand({
+          Bucket: BUCKET,
+          Key: newObjectKey,
+          Body: buffer,
+          ContentType: contentType,
+          CacheControl: "private, max-age=300"
+        })
+      );
+
+      const previousKey = req.landlord.profile_photo_url;
+
+      await pool.query(
+        `UPDATE public.landlord_profiles
+         SET profile_photo_url = $1
+         WHERE id = $2`,
+        [newObjectKey, req.landlord.landlord_profile_id]
+      );
+
+      // Delete the previous image after the new one is saved
+      if (previousKey && previousKey !== newObjectKey) {
+        try {
+          await getS3Client().send(
+            new DeleteObjectCommand({
+              Bucket: BUCKET,
+              Key: previousKey
+            })
+          );
+        } catch (deleteError) {
+          console.error(
+            "Previous profile photo cleanup failed:",
+            deleteError.message
+          );
+        }
+      }
+
+      const photoUrl = await createPhotoUrl(newObjectKey);
+
+      res.json({
+        success: true,
+        message: "Profile photo uploaded successfully.",
+        profile_photo_url: photoUrl
+      });
+
+    } catch (error) {
+      // Clean up an uploaded object if the database update failed
+      if (newObjectKey) {
+        try {
+          await getS3Client().send(
+            new DeleteObjectCommand({
+              Bucket: BUCKET,
+              Key: newObjectKey
+            })
+          );
+        } catch (cleanupError) {
+          console.error("Photo cleanup failed:", cleanupError.message);
+        }
+      }
+
+      next(error);
+    }
+  }
+);
+
+// Remove landlord profile photo
+app.delete(
+  "/api/landlord/profile-photo",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    try {
+      const previousKey = req.landlord.profile_photo_url;
+
+      await pool.query(
+        `UPDATE public.landlord_profiles
+         SET profile_photo_url = NULL
+         WHERE id = $1`,
+        [req.landlord.landlord_profile_id]
+      );
+
+      if (previousKey) {
+        try {
+          await getS3Client().send(
+            new DeleteObjectCommand({
+              Bucket: BUCKET,
+              Key: previousKey
+            })
+          );
+        } catch (deleteError) {
+          console.error(
+            "Profile photo deletion from storage failed:",
+            deleteError.message
+          );
+        }
+      }
+
+      res.json({
+        success: true,
+        message: "Profile photo removed successfully.",
+        profile_photo_url: null
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// Serve public website
 app.use(express.static(path.join(__dirname, "dist")));
 
 // Handle unknown routes
@@ -191,11 +476,18 @@ app.use((req, res) => {
 
 // General error handler
 app.use((error, req, res, next) => {
-  console.error(error);
+  console.error("Server error:", error.message);
+
+  if (error.type === "entity.too.large") {
+    return res.status(413).json({
+      success: false,
+      message: "The uploaded image is too large. Maximum size is 5 MB."
+    });
+  }
 
   res.status(500).json({
     success: false,
-    message: "An unexpected server error occurred"
+    message: "An unexpected server error occurred."
   });
 });
 
