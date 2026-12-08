@@ -570,6 +570,7 @@ app.put(
         message: "Your profile has been updated successfully.",
         landlord: updatedLandlord
       });
+
     } catch (error) {
       if (client) {
         try {
@@ -580,6 +581,7 @@ app.put(
       }
 
       next(error);
+
     } finally {
       if (client) client.release();
     }
@@ -769,23 +771,20 @@ app.post(
           title,
           description,
           property_type,
-          rental_price,
+          monthly_rent,
           deposit,
           bedrooms,
           bathrooms,
           parking_spaces,
-          address,
+          street_address,
           suburb,
           city,
           province,
-          postal_code,
-          latitude,
-          longitude,
-          status
+          listing_status
         )
         VALUES (
-          $1, $2, $3, $4, $5, $6, $7, $8, $9,
-          $10, $11, $12, $13, $14, $15, $16, $17
+          $1, $2, $3, $4, $5, $6, $7,
+          $8, $9, $10, $11, $12, $13, $14
         )
         RETURNING *`,
         [
@@ -802,9 +801,6 @@ app.post(
           property.suburb,
           property.city,
           property.province,
-          property.postal_code,
-          property.latitude,
-          property.longitude,
           property.status
         ]
       );
@@ -852,22 +848,19 @@ app.put(
            title = $1,
            description = $2,
            property_type = $3,
-           rental_price = $4,
+           monthly_rent = $4,
            deposit = $5,
            bedrooms = $6,
            bathrooms = $7,
            parking_spaces = $8,
-           address = $9,
+           street_address = $9,
            suburb = $10,
            city = $11,
            province = $12,
-           postal_code = $13,
-           latitude = $14,
-           longitude = $15,
-           status = $16,
+           listing_status = $13,
            updated_at = NOW()
-         WHERE id = $17
-           AND landlord_id = $18
+         WHERE id = $14
+           AND landlord_id = $15
          RETURNING *`,
         [
           property.title,
@@ -882,9 +875,6 @@ app.put(
           property.suburb,
           property.city,
           property.province,
-          property.postal_code,
-          property.latitude,
-          property.longitude,
           property.status,
           req.params.id,
           req.landlord.landlord_profile_id
