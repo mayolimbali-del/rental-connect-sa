@@ -289,6 +289,144 @@ function readImage(body) {
   return { buffer, contentType };
 }
 
+// Validate and prepare property details
+function prepareProperty(body) {
+  const text = (value, maxLength) => {
+    if (typeof value !== "string") return "";
+    return value.trim().slice(0, maxLength);
+  };
+
+  const number = (value, defaultValue = 0) => {
+    if (value === undefined || value === null || value === "") {
+      return defaultValue;
+    }
+
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : NaN;
+  };
+
+  const title = text(body.title, 180);
+  const description = text(body.description, 20000);
+  const propertyType = text(body.property_type, 50);
+
+  const rentalPrice = number(body.rental_price, NaN);
+  const deposit = number(body.deposit, 0);
+
+  const bedrooms = number(body.bedrooms, 0);
+  const bathrooms = number(body.bathrooms, 0);
+  const parkingSpaces = number(body.parking_spaces, 0);
+
+  const address = text(body.address, 2000);
+  const suburb = text(body.suburb, 120);
+  const city = text(body.city, 120);
+  const province = text(body.province, 120);
+  const postalCode = text(body.postal_code, 20);
+
+  const latitude =
+    body.latitude === "" || body.latitude === undefined ||
+    body.latitude === null
+      ? null
+      : number(body.latitude, NaN);
+
+  const longitude =
+    body.longitude === "" || body.longitude === undefined ||
+    body.longitude === null
+      ? null
+      : number(body.longitude, NaN);
+
+  const allowedStatuses = [
+    "available",
+    "occupied",
+    "pending",
+    "unavailable"
+  ];
+
+  const status = body.status || "available";
+
+  if (!title) {
+    return { error: "Please enter a property title." };
+  }
+
+  if (!propertyType) {
+    return { error: "Please select a property type." };
+  }
+
+  if (!Number.isFinite(rentalPrice) || rentalPrice <= 0) {
+    return { error: "Please enter a valid rental price greater than zero." };
+  }
+
+  if (!Number.isFinite(deposit) || deposit < 0) {
+    return { error: "Please enter a valid deposit amount." };
+  }
+
+  if (
+    !Number.isInteger(bedrooms) || bedrooms < 0 ||
+    !Number.isInteger(bathrooms) || bathrooms < 0 ||
+    !Number.isInteger(parkingSpaces) || parkingSpaces < 0
+  ) {
+    return {
+      error: "Bedrooms, bathrooms and parking spaces must be whole numbers of zero or more."
+    };
+  }
+
+  if (!address) {
+    return { error: "Please enter the property address." };
+  }
+
+  if (!city) {
+    return { error: "Please enter the property city." };
+  }
+
+  if (!province) {
+    return { error: "Please enter the property province." };
+  }
+
+  if (!allowedStatuses.includes(status)) {
+    return { error: "Please select a valid property status." };
+  }
+
+  if (
+    latitude !== null &&
+    (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)
+  ) {
+    return { error: "The property latitude is invalid." };
+  }
+
+  if (
+    longitude !== null &&
+    (!Number.isFinite(longitude) || longitude < -180 || longitude > 180)
+  ) {
+    return { error: "The property longitude is invalid." };
+  }
+
+  return {
+    data: {
+      title,
+      description: description || null,
+      property_type: propertyType,
+      rental_price: rentalPrice,
+      deposit,
+      bedrooms,
+      bathrooms,
+      parking_spaces: parkingSpaces,
+      address,
+      suburb: suburb || null,
+      city,
+      province,
+      postal_code: postalCode || null,
+      latitude,
+      longitude,
+      status
+    }
+  };
+}
+
+// Validate a property ID before using it in a database query
+function isValidUuid(value) {
+  return typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
 // Database health check
 app.get("/api/health", async (req, res) => {
   try {
@@ -576,6 +714,248 @@ app.delete(
     }
   }
 );
+
+// ==========================================
+// LANDLORD PROPERTY MANAGEMENT
+// ==========================================
+
+// Get all properties belonging to the signed-in landlord
+app.get(
+  "/api/landlord/properties",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    try {
+      const result = await pool.query(
+        `SELECT *
+         FROM public.properties
+         WHERE landlord_id = $1
+         ORDER BY created_at DESC`,
+        [req.landlord.landlord_profile_id]
+      );
+
+      res.json({
+        success: true,
+        properties: result.rows
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// Create a property listing
+app.post(
+  "/api/landlord/properties",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    const prepared = prepareProperty(req.body);
+
+    if (prepared.error) {
+      return res.status(400).json({
+        success: false,
+        message: prepared.error
+      });
+    }
+
+    const property = prepared.data;
+
+    try {
+      const result = await pool.query(
+        `INSERT INTO public.properties (
+          landlord_id,
+          title,
+          description,
+          property_type,
+          rental_price,
+          deposit,
+          bedrooms,
+          bathrooms,
+          parking_spaces,
+          address,
+          suburb,
+          city,
+          province,
+          postal_code,
+          latitude,
+          longitude,
+          status
+        )
+        VALUES (
+          $1, $2, $3, $4, $5, $6, $7, $8, $9,
+          $10, $11, $12, $13, $14, $15, $16, $17
+        )
+        RETURNING *`,
+        [
+          req.landlord.landlord_profile_id,
+          property.title,
+          property.description,
+          property.property_type,
+          property.rental_price,
+          property.deposit,
+          property.bedrooms,
+          property.bathrooms,
+          property.parking_spaces,
+          property.address,
+          property.suburb,
+          property.city,
+          property.province,
+          property.postal_code,
+          property.latitude,
+          property.longitude,
+          property.status
+        ]
+      );
+
+      res.status(201).json({
+        success: true,
+        message: "Your property listing has been created successfully.",
+        property: result.rows[0]
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// Update a property belonging to the signed-in landlord
+app.put(
+  "/api/landlord/properties/:id",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    if (!isValidUuid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid property ID."
+      });
+    }
+
+    const prepared = prepareProperty(req.body);
+
+    if (prepared.error) {
+      return res.status(400).json({
+        success: false,
+        message: prepared.error
+      });
+    }
+
+    const property = prepared.data;
+
+    try {
+      const result = await pool.query(
+        `UPDATE public.properties
+         SET
+           title = $1,
+           description = $2,
+           property_type = $3,
+           rental_price = $4,
+           deposit = $5,
+           bedrooms = $6,
+           bathrooms = $7,
+           parking_spaces = $8,
+           address = $9,
+           suburb = $10,
+           city = $11,
+           province = $12,
+           postal_code = $13,
+           latitude = $14,
+           longitude = $15,
+           status = $16,
+           updated_at = NOW()
+         WHERE id = $17
+           AND landlord_id = $18
+         RETURNING *`,
+        [
+          property.title,
+          property.description,
+          property.property_type,
+          property.rental_price,
+          property.deposit,
+          property.bedrooms,
+          property.bathrooms,
+          property.parking_spaces,
+          property.address,
+          property.suburb,
+          property.city,
+          property.province,
+          property.postal_code,
+          property.latitude,
+          property.longitude,
+          property.status,
+          req.params.id,
+          req.landlord.landlord_profile_id
+        ]
+      );
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Property not found or you do not have permission to edit it."
+        });
+      }
+
+      res.json({
+        success: true,
+        message: "Your property listing has been updated successfully.",
+        property: result.rows[0]
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// Delete a property belonging to the signed-in landlord
+app.delete(
+  "/api/landlord/properties/:id",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    if (!isValidUuid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid property ID."
+      });
+    }
+
+    try {
+      const result = await pool.query(
+        `DELETE FROM public.properties
+         WHERE id = $1
+           AND landlord_id = $2
+         RETURNING id`,
+        [
+          req.params.id,
+          req.landlord.landlord_profile_id
+        ]
+      );
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Property not found or you do not have permission to delete it."
+        });
+      }
+
+      res.json({
+        success: true,
+        message: "Your property listing has been deleted successfully."
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// ==========================================
+// WEBSITE
+// ==========================================
 
 // Serve public website
 app.use(express.static(path.join(__dirname, "dist")));
