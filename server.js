@@ -334,15 +334,27 @@ function prepareProperty(body) {
       ? null
       : number(body.longitude, NaN);
 
-  const allowedStatuses = [
-    "available",
-    "occupied",
-    "pending",
-    "unavailable"
-  ];
+ const statusMap = {
+  available: "published",
+  occupied: "rented",
+  pending: "pending",
+  unavailable: "removed"
+};
 
-  const status = body.status || "available";
+const allowedStatuses = [
+  "draft",
+  "pending",
+  "published",
+  "rented",
+  "rejected",
+  "removed"
+];
 
+const requestedStatus =
+  text(body.status, 30).toLowerCase() || "available";
+
+const status =
+  statusMap[requestedStatus] || requestedStatus;
   if (!title) {
     return { error: "Please enter a property title." };
   }
