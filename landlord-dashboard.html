@@ -658,7 +658,68 @@
       font-size: 11px;
       line-height: 1.7;
     }
+/* PROPERTY FORM AND LISTING STYLES */
+.form-field select,
+.form-field textarea {
+  width: 100%;
+  padding: 13px 14px;
+  background: #151515;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  color: #ffffff;
+  font: inherit;
+  outline: none;
+}
 
+.form-field select:focus,
+.form-field textarea:focus,
+.form-field input:focus {
+  border-color: #d6ad55;
+}
+
+.form-field textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+.property-card {
+  background: #151515;
+  border: 1px solid #333;
+  border-radius: 12px;
+  padding: 18px;
+  margin-bottom: 15px;
+}
+
+.property-card h3 {
+  color: #d6ad55;
+  margin: 0 0 10px;
+}
+
+.property-card p {
+  color: #cccccc;
+  margin: 6px 0;
+}
+
+.property-card-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 15px;
+}
+
+.property-card-actions button {
+  padding: 9px 15px;
+  border: 1px solid #d6ad55;
+  border-radius: 6px;
+  background: transparent;
+  color: #d6ad55;
+  cursor: pointer;
+}
+
+.property-card-actions .delete-property {
+  border-color: #e32636;
+  color: #e32636;
+}
     /* RESPONSIVE */
 
     @media (max-width: 1050px) {
@@ -1301,7 +1362,7 @@
                 </button>
               </div>
 
-              <div id="profileSaveStatus"
+              <div id="profileSaveStatus">
      class="full-width"
      role="status"
      aria-live="polite"
@@ -1709,7 +1770,298 @@ setTimeout(() => {
 
     document.getElementById("topProfilePhoto")
       .addEventListener("click", () => showPage("profile"));
+// ==========================================
+// RENTAL CONNECT SA - PROPERTY MANAGEMENT
+// ==========================================
 
+const propertyForm = document.getElementById("propertyForm");
+const propertiesList = document.getElementById("propertiesList");
+const propertyMessage = document.getElementById("propertyMessage");
+const propertyFormStatus = document.getElementById("propertyFormStatus");
+
+let landlordProperties = [];
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[character]);
+}
+
+function formatPropertyPrice(value) {
+  return "R " + Number(value || 0).toLocaleString("en-ZA", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+
+async function propertyAPI(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${authToken}`,
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.headers || {})
+    }
+  });
+
+  const result = await response.json().catch(() => ({}));
+
+  if (!response.ok || result.success === false) {
+    throw new Error(result.message || result.error || "The request could not be completed.");
+  }
+
+  return result;
+}
+
+function showPropertyMessage(message, isError = false) {
+  if (!propertyMessage) return;
+
+  propertyMessage.textContent = message;
+  propertyMessage.style.color = isError ? "#e32636" : "#d6ad55";
+}
+
+function showPropertyFormMessage(message, isError = false) {
+  if (!propertyFormStatus) return;
+
+  propertyFormStatus.textContent = message;
+  propertyFormStatus.style.color = isError ? "#e32636" : "#d6ad55";
+}
+
+function updatePropertyStats(properties) {
+  const total = properties.length;
+  const available = properties.filter(property => property.status === "available").length;
+  const occupied = properties.filter(property => property.status === "occupied").length;
+
+  const totalElement = document.getElementById("propertyTotal");
+  const availableElement = document.getElementById("propertyAvailable");
+  const occupiedElement = document.getElementById("propertyOccupied");
+
+  if (totalElement) totalElement.textContent = total;
+  if (availableElement) availableElement.textContent = available;
+  if (occupiedElement) occupiedElement.textContent = occupied;
+}
+
+function renderProperties(properties) {
+  if (!propertiesList) return;
+
+  if (!properties.length) {
+    propertiesList.innerHTML = `
+      <div class="property-card">
+        <h3>No properties listed yet</h3>
+        <p>Add your first property to start managing your rentals.</p>
+      </div>
+    `;
+    return;
+  }
+
+  propertiesList.innerHTML = properties.map(property => `
+    <div class="property-card">
+      <h3>${escapeHTML(property.title)}</h3>
+      <p><strong>Type:</strong> ${escapeHTML(property.property_type)}</p>
+      <p><strong>Rental price:</strong> ${formatPropertyPrice(property.rental_price)} / month</p>
+      <p><strong>Location:</strong> ${escapeHTML([
+        property.suburb,
+        property.city,
+        property.province
+      ].filter(Boolean).join(", "))}</p>
+      <p><strong>Bedrooms:</strong> ${escapeHTML(property.bedrooms)}</p>
+      <p><strong>Bathrooms:</strong> ${escapeHTML(property.bathrooms)}</p>
+      <p><strong>Status:</strong> ${escapeHTML(property.status)}</p>
+      <div class="property-card-actions">
+        <button type="button" data-action="edit" data-property-id="${escapeHTML(property.id)}">EDIT</button>
+        <button type="button" class="delete-property" data-action="delete" data-property-id="${escapeHTML(property.id)}">DELETE</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+async function loadProperties() {
+  if (!propertiesList) return;
+
+  propertiesList.innerHTML = "<p>Loading your properties...</p>";
+
+  try {
+    const result = await propertyAPI("/api/landlord/properties");
+    landlordProperties = Array.isArray(result.properties) ? result.properties : [];
+
+    updatePropertyStats(landlordProperties);
+    renderProperties(landlordProperties);
+    showPropertyMessage("");
+  } catch (error) {
+    propertiesList.innerHTML = `
+      <div class="property-card">
+        <p>Could not load your properties.</p>
+        <p>${escapeHTML(error.message)}</p>
+      </div>
+    `;
+    showPropertyMessage(error.message, true);
+  }
+}
+
+function resetPropertyForm() {
+  if (!propertyForm) return;
+
+  propertyForm.reset();
+
+  const idField = document.getElementById("propertyId");
+  if (idField) idField.value = "";
+
+  const saveButton = document.getElementById("savePropertyBtn");
+  if (saveButton) saveButton.textContent = "SAVE PROPERTY";
+
+  showPropertyFormMessage("");
+}
+
+function editProperty(propertyId) {
+  const property = landlordProperties.find(item => item.id === propertyId);
+
+  if (!property) {
+    showPropertyMessage("Property not found. Please refresh your list.", true);
+    return;
+  }
+
+  const fields = {
+    propertyId: property.id,
+    propertyTitle: property.title,
+    propertyDescription: property.description || "",
+    propertyType: property.property_type,
+    propertyPrice: property.rental_price,
+    propertyDeposit: property.deposit,
+    propertyBedrooms: property.bedrooms,
+    propertyBathrooms: property.bathrooms,
+    propertyParking: property.parking_spaces,
+    propertyAddress: property.address,
+    propertySuburb: property.suburb || "",
+    propertyCity: property.city,
+    propertyProvince: property.province,
+    propertyPostalCode: property.postal_code || "",
+    propertyStatus: property.status
+  };
+
+  Object.entries(fields).forEach(([id, value]) => {
+    const field = document.getElementById(id);
+    if (field) field.value = value;
+  });
+
+  const saveButton = document.getElementById("savePropertyBtn");
+  if (saveButton) saveButton.textContent = "UPDATE PROPERTY";
+
+  showPropertyFormMessage("You are editing this property.");
+
+  if (typeof showPage === "function") {
+    showPage("add-property");
+  }
+}
+
+async function deleteProperty(propertyId) {
+  const property = landlordProperties.find(item => item.id === propertyId);
+  if (!property) return;
+
+  if (!confirm(`Are you sure you want to delete "${property.title}"?`)) {
+    return;
+  }
+
+  try {
+    const result = await propertyAPI(
+      `/api/landlord/properties/${encodeURIComponent(propertyId)}`,
+      { method: "DELETE" }
+    );
+
+    showPropertyMessage(result.message || "Property deleted successfully.");
+    await loadProperties();
+  } catch (error) {
+    showPropertyMessage(error.message, true);
+  }
+}
+if (propertiesList) {
+  propertiesList.addEventListener("click", event => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+
+    const propertyId = button.dataset.propertyId;
+
+    if (button.dataset.action === "edit") {
+      editProperty(propertyId);
+    } else if (button.dataset.action === "delete") {
+      deleteProperty(propertyId);
+    }
+  });
+}
+if (propertyForm) {
+  propertyForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const saveButton = document.getElementById("savePropertyBtn");
+    const propertyId = document.getElementById("propertyId")?.value || "";
+
+    const propertyData = {
+      title: document.getElementById("propertyTitle").value,
+      description: document.getElementById("propertyDescription").value,
+      property_type: document.getElementById("propertyType").value,
+      rental_price: document.getElementById("propertyPrice").value,
+      deposit: document.getElementById("propertyDeposit").value || 0,
+      bedrooms: document.getElementById("propertyBedrooms").value || 0,
+      bathrooms: document.getElementById("propertyBathrooms").value || 0,
+      parking_spaces: document.getElementById("propertyParking").value || 0,
+      address: document.getElementById("propertyAddress").value,
+      suburb: document.getElementById("propertySuburb").value,
+      city: document.getElementById("propertyCity").value,
+      province: document.getElementById("propertyProvince").value,
+      postal_code: document.getElementById("propertyPostalCode").value,
+      status: document.getElementById("propertyStatus").value
+    };
+
+    try {
+      if (saveButton) {
+        saveButton.disabled = true;
+        saveButton.textContent = propertyId ? "UPDATING..." : "SAVING...";
+      }
+
+      showPropertyFormMessage("Saving your property. Please wait...");
+
+      const result = await propertyAPI(
+        propertyId
+          ? `/api/landlord/properties/${encodeURIComponent(propertyId)}`
+          : "/api/landlord/properties",
+        {
+          method: propertyId ? "PUT" : "POST",
+          body: JSON.stringify(propertyData)
+        }
+      );
+
+      resetPropertyForm();
+      showPropertyFormMessage(result.message || "Property saved successfully.");
+      await loadProperties();
+
+      if (typeof showPage === "function") {
+        showPage("properties");
+      }
+    } catch (error) {
+      showPropertyFormMessage(error.message, true);
+    } finally {
+      if (saveButton) {
+        saveButton.disabled = false;
+        saveButton.textContent = document.getElementById("propertyId")?.value
+          ? "UPDATE PROPERTY"
+          : "SAVE PROPERTY";
+      }
+    }
+  });
+}
+
+document.getElementById("addPropertyFromList")?.addEventListener("click", () => {
+  resetPropertyForm();
+  if (typeof showPage === "function") showPage("add-property");
+});
+
+document.getElementById("cancelPropertyBtn")?.addEventListener("click", () => {
+  resetPropertyForm();
+  if (typeof showPage === "function") showPage("properties");
+});
     // DASHBOARD SECTIONS
     const sectionInfo = {
 
@@ -1886,19 +2238,159 @@ setTimeout(() => {
 
     };
 
-    function showPage(page) {
-      const sections = document.querySelectorAll(".page-section");
+  
+function showPage(page) {
+  const sections = document.querySelectorAll(".page-section");
 
-      sections.forEach(section => {
-        section.classList.remove("active");
-      });
+  sections.forEach(section => {
+    section.classList.remove("active");
+  });
 
-      const selectedSection =
-        document.getElementById("page-" + page);
+  const selectedSection = document.getElementById("page-" + page);
 
-      if (!selectedSection) return;
+  if (!selectedSection) return;
 
-      selectedSection.classList.add("active");
+  selectedSection.classList.add("active");
+
+  document.querySelectorAll(".nav-item[data-page]").forEach(button => {
+    button.classList.toggle("active", button.dataset.page === page);
+  });
+
+  const info = sectionInfo[page];
+
+  document.getElementById("topPageTitle").textContent =
+    page === "profile"
+      ? "MY PROFILE"
+      : info ? info.title : "DASHBOARD OVERVIEW";
+
+  if (page === "profile") {
+    refreshLandlordProfile().catch(error => {
+      console.error("Could not refresh landlord profile:", error);
+
+      document.getElementById("photoStatus").textContent =
+        "Your profile is shown, but the latest photo could not be refreshed.";
+    });
+  }
+
+  if (page === "properties") {
+    loadProperties();
+  }
+
+  // Preserve the original property form and listing HTML.
+  const isPropertyPage =
+    page === "properties" || page === "add-property";
+
+  if (info && !isPropertyPage && page !== "profile") {
+    selectedSection.innerHTML = `
+      <div class="section-heading">
+        <div>
+          <h2>${info.heading}</h2>
+          <p>${info.description}</p>
+        </div>
+        <span class="feature-status">FEATURE IN DEVELOPMENT</span>
+      </div>
+
+      <div class="panel empty-state">
+        <div class="empty-icon">${info.icon}</div>
+        <h3>${info.heading}</h3>
+        <p>
+          This section is part of your RENTAL CONNECT SA
+          landlord management system. We will connect it
+          to your database and make its functions operational
+          during the development stages.
+        </p>
+        <span class="feature-status">
+          DATABASE CONNECTION COMING NEXT
+        </span>
+      </div>
+
+      <div class="panel">
+        <h3>Planned features</h3>
+        <div class="feature-list">
+          ${info.features.map(feature =>
+            `<div>✓ &nbsp; ${feature}</div>`
+          ).join("")}
+        </div>
+      </div>
+    `;
+  }
+
+  document.getElementById("sidebar").classList.remove("open");
+  document.getElementById("mobileOverlay").classList.remove("show");
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+
+  document.querySelectorAll(".nav-item[data-page]").forEach(button => {
+    button.classList.toggle("active", button.dataset.page === page);
+  });
+
+  const info = sectionInfo[page];
+
+  document.getElementById("topPageTitle").textContent =
+    page === "profile"
+      ? "MY PROFILE"
+      : info ? info.title : "DASHBOARD OVERVIEW";
+
+  if (page === "profile") {
+    refreshLandlordProfile().catch(error => {
+      console.error("Could not refresh landlord profile:", error);
+
+      document.getElementById("photoStatus").textContent =
+        "Your profile is shown, but the latest photo could not be refreshed.";
+    });
+  }
+
+  // Keep the original property HTML and load real database listings.
+  if (page === "properties") {
+    loadProperties();
+  }
+
+  // Do not overwrite the property form or property listing sections.
+  const isPropertyPage =
+    page === "properties" || page === "add-property";
+
+  if (info && !isPropertyPage && page !== "profile") {
+    selectedSection.innerHTML = `
+      <div class="section-heading">
+        <div>
+          <h2>${info.heading}</h2>
+          <p>${info.description}</p>
+        </div>
+        <span class="feature-status">FEATURE IN DEVELOPMENT</span>
+      </div>
+
+      <div class="panel empty-state">
+        <div class="empty-icon">${info.icon}</div>
+        <h3>${info.heading}</h3>
+        <p>
+          This section is part of your RENTAL CONNECT SA
+          landlord management system. We will connect it
+          to your database and make its functions operational
+          during the development stages.
+        </p>
+        <span class="feature-status">
+          DATABASE CONNECTION COMING NEXT
+        </span>
+      </div>
+
+      <div class="panel">
+        <h3>Planned features</h3>
+        <div class="feature-list">
+          ${info.features.map(feature =>
+            `<div>✓ &nbsp; ${feature}</div>`
+          ).join("")}
+        </div>
+      </div>
+    `;
+  }
+
+  document.getElementById("sidebar").classList.remove("open");
+  document.getElementById("mobileOverlay").classList.remove("show");
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
 
       document.querySelectorAll(".nav-item[data-page]").forEach(button => {
         button.classList.toggle(
