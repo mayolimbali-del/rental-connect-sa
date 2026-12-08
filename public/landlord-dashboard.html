@@ -1302,9 +1302,10 @@
               </div>
 
               <div id="profileSaveStatus"
-                   class="full-width"
-                   role="status"
-                   aria-live="polite"></div>
+     class="full-width"
+     role="status"
+     aria-live="polite"
+     style="display:none;"></div>
 
             </form>
 
@@ -1523,12 +1524,15 @@
         }
 
         status.className = "full-width success";
-        status.textContent =
-         result.message || "Your profile has been updated successfully.";
+status.textContent =
+  result.message || "Your profile has been updated successfully.";
+
+status.style.display = "block";
 
 setTimeout(() => {
   status.textContent = "";
   status.className = "full-width";
+  status.style.display = "none";
 }, 4000);
       } catch (error) {
         console.error("Profile update failed:", error);
