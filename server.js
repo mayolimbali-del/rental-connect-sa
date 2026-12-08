@@ -334,6 +334,120 @@ app.get(
   }
 );
 
+// Update the signed-in landlord's editable profile details
+app.put(
+  "/api/landlord/profile",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    const fullName =
+      typeof req.body.full_name === "string"
+        ? req.body.full_name.trim()
+        : "";
+
+    const phone =
+      typeof req.body.phone === "string"
+        ? req.body.phone.trim()
+        : "";
+
+    const businessName =
+      typeof req.body.business_name === "string"
+        ? req.body.business_name.trim()
+        : "";
+
+    if (!fullName) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter your full name."
+      });
+    }
+
+    if (fullName.length > 120) {
+      return res.status(400).json({
+        success: false,
+        message: "Your full name must be 120 characters or fewer."
+      });
+    }
+
+    if (phone.length > 30) {
+      return res.status(400).json({
+        success: false,
+        message: "Your phone number must be 30 characters or fewer."
+      });
+    }
+
+    if (businessName.length > 150) {
+      return res.status(400).json({
+        success: false,
+        message: "Your business name must be 150 characters or fewer."
+      });
+    }
+
+    let client;
+
+    try {
+      client = await pool.connect();
+      await client.query("BEGIN");
+
+      await client.query(
+        `UPDATE public.users
+         SET full_name = $1,
+             phone = $2,
+             updated_at = NOW()
+         WHERE id = $3`,
+        [
+          fullName,
+          phone || null,
+          req.landlord.user_id
+        ]
+      );
+
+      await client.query(
+        `UPDATE public.landlord_profiles
+         SET business_name = $1
+         WHERE id = $2
+           AND user_id = $3`,
+        [
+          businessName || null,
+          req.landlord.landlord_profile_id,
+          req.landlord.user_id
+        ]
+      );
+
+      await client.query("COMMIT");
+
+      const updatedLandlord = {
+        ...req.landlord,
+        full_name: fullName,
+        phone: phone || null,
+        business_name: businessName || null
+      };
+
+      updatedLandlord.profile_photo_url = await createPhotoUrl(
+        updatedLandlord.profile_photo_url
+      );
+
+      res.json({
+        success: true,
+        message: "Your profile has been updated successfully.",
+        landlord: updatedLandlord
+      });
+    } catch (error) {
+      if (client) {
+        try {
+          await client.query("ROLLBACK");
+        } catch (rollbackError) {
+          console.error("Profile update rollback failed:", rollbackError.message);
+        }
+      }
+
+      next(error);
+    } finally {
+      if (client) client.release();
+    }
+  }
+);
+
 // Upload or replace landlord profile photo
 app.post(
   "/api/landlord/profile-photo",
