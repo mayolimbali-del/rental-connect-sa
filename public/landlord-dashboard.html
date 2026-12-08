@@ -969,10 +969,200 @@
 
         </section>
 
-        <!-- PROPERTY SECTIONS -->
-        <section class="page-section" id="page-properties"></section>
-        <section class="page-section" id="page-add-property"></section>
-        <section class="page-section" id="page-gps"></section>
+       
+<!-- MY PROPERTIES -->
+<section class="page-section" id="page-properties">
+
+  <div class="section-heading">
+    <div>
+      <h2>My Properties</h2>
+      <p>View and manage all your rental property listings.</p>
+    </div>
+    <button class="gold-button" id="addPropertyFromList" type="button">
+      + ADD PROPERTY
+    </button>
+  </div>
+
+  <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);">
+    <div class="stat-card">
+      <div class="stat-value" id="propertyTotal">0</div>
+      <div class="stat-label">Total Properties</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="propertyAvailable">0</div>
+      <div class="stat-label">Available</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="propertyOccupied">0</div>
+      <div class="stat-label">Occupied</div>
+    </div>
+  </div>
+
+  <div id="propertyMessage" role="status" aria-live="polite"></div>
+
+  <div id="propertiesList" class="panel">
+    <div class="empty-state">
+      <div class="empty-icon">⌂</div>
+      <h3>Your properties will appear here</h3>
+      <p>Loading your property listings...</p>
+    </div>
+  </div>
+
+</section>
+
+<!-- ADD OR EDIT PROPERTY -->
+<section class="page-section" id="page-add-property">
+
+  <div class="section-heading">
+    <div>
+      <h2 id="propertyFormHeading">Add a Property</h2>
+      <p>Enter the details of the property you want to rent out.</p>
+    </div>
+  </div>
+
+  <div class="panel">
+
+    <form id="propertyForm" class="profile-form">
+
+      <input type="hidden" id="propertyId">
+
+      <div class="form-field full-width">
+        <label for="propertyTitle">Property title *</label>
+        <input id="propertyTitle" maxlength="180"
+               placeholder="e.g. Modern 2 Bedroom House" required>
+      </div>
+
+      <div class="form-field full-width">
+        <label for="propertyDescription">Description</label>
+        <textarea id="propertyDescription" maxlength="20000"
+          rows="5"
+          placeholder="Describe the property, its features and nearby facilities."
+          style="width:100%;padding:13px 14px;border-radius:6px;border:1px solid #414141;background:#101010;color:white;font:13px Arial;resize:vertical;"></textarea>
+      </div>
+
+      <div class="form-field">
+        <label for="propertyType">Property type *</label>
+        <select id="propertyType" required>
+          <option value="">Select property type</option>
+          <option value="House">House</option>
+          <option value="Apartment">Apartment</option>
+          <option value="Flat">Flat</option>
+          <option value="Room">Room</option>
+          <option value="Townhouse">Townhouse</option>
+          <option value="Cottage">Cottage</option>
+          <option value="Commercial">Commercial</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label for="propertyPrice">Monthly rental price (R) *</label>
+        <input id="propertyPrice" type="number" min="1"
+               step="0.01" placeholder="4500" required>
+      </div>
+
+      <div class="form-field">
+        <label for="propertyDeposit">Deposit (R)</label>
+        <input id="propertyDeposit" type="number" min="0"
+               step="0.01" value="0">
+      </div>
+
+      <div class="form-field">
+        <label for="propertyBedrooms">Bedrooms</label>
+        <input id="propertyBedrooms" type="number" min="0"
+               step="1" value="0">
+      </div>
+
+      <div class="form-field">
+        <label for="propertyBathrooms">Bathrooms</label>
+        <input id="propertyBathrooms" type="number" min="0"
+               step="1" value="0">
+      </div>
+
+      <div class="form-field">
+        <label for="propertyParking">Parking spaces</label>
+        <input id="propertyParking" type="number" min="0"
+               step="1" value="0">
+      </div>
+
+      <div class="form-field full-width">
+        <label for="propertyAddress">Street address *</label>
+        <input id="propertyAddress" maxlength="2000"
+               placeholder="Enter the street address" required>
+      </div>
+
+      <div class="form-field">
+        <label for="propertySuburb">Suburb</label>
+        <input id="propertySuburb" maxlength="120"
+               placeholder="e.g. Summerstrand">
+      </div>
+
+      <div class="form-field">
+        <label for="propertyCity">City or town *</label>
+        <input id="propertyCity" maxlength="120"
+               placeholder="e.g. Gqeberha" required>
+      </div>
+
+      <div class="form-field">
+        <label for="propertyProvince">Province *</label>
+        <select id="propertyProvince" required>
+          <option value="">Select province</option>
+          <option>Eastern Cape</option>
+          <option>Western Cape</option>
+          <option>Gauteng</option>
+          <option>KwaZulu-Natal</option>
+          <option>Free State</option>
+          <option>Limpopo</option>
+          <option>Mpumalanga</option>
+          <option>North West</option>
+          <option>Northern Cape</option>
+        </select>
+      </div>
+
+      <div class="form-field">
+        <label for="propertyPostalCode">Postal code</label>
+        <input id="propertyPostalCode" maxlength="20"
+               placeholder="Postal code">
+      </div>
+
+      <div class="form-field">
+        <label for="propertyStatus">Property availability *</label>
+        <select id="propertyStatus" required>
+          <option value="available">Available</option>
+          <option value="occupied">Occupied</option>
+          <option value="pending">Pending</option>
+          <option value="unavailable">Unavailable</option>
+        </select>
+      </div>
+
+      <div class="form-field full-width">
+        <div class="readonly-note">
+          Property photographs and GPS location selection will be added
+          in the next development stage. You can save the property details now.
+        </div>
+      </div>
+
+      <div class="profile-form-actions">
+        <button class="gold-button" id="savePropertyBtn" type="submit">
+          SAVE PROPERTY
+        </button>
+
+        <button class="secondary-button" id="cancelPropertyBtn" type="button">
+          CANCEL
+        </button>
+      </div>
+
+      <div id="propertyFormStatus" class="full-width"
+           role="status" aria-live="polite"></div>
+
+    </form>
+  </div>
+
+</section>
+
+<!-- GPS -->
+<section class="page-section" id="page-gps"></section>
+
 
         <!-- TENANT SECTIONS -->
         <section class="page-section" id="page-enquiries"></section>
