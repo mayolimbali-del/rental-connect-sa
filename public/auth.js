@@ -22,6 +22,7 @@ if (result.error) {
 }
 
 const token =
+  result.data?.session?.token ||
   result.data?.token ||
   result.token ||
   result.data?.accessToken ||
