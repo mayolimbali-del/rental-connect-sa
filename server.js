@@ -893,7 +893,7 @@ app.put(
   property.status,
   property.parking_type,
   property.parking_description,
-    req.params.id,
+   
   req.landlord.user_id
 ]
 );
