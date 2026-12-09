@@ -545,7 +545,7 @@ function updatePropertyStats(properties) {
   const total = properties.length;
 
   const available = properties.filter(property =>
-    String(property.status || property.listing_status || "").trim().toLowerCase() === "available"
+    String(property.status ?? property.listing_status ?? "").trim().toLowerCase().includes("available")
   ).length;
 
   const occupied = properties.filter(property =>
