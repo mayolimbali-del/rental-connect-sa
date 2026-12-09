@@ -800,7 +800,7 @@ app.post(
         )
         RETURNING *`,
         [
-          req.landlord.landlord_profile_id,
+          req.landlord.user_id,
           property.title,
           property.description,
           property.property_type,
