@@ -785,56 +785,49 @@ app.post(
 
     try {
       const result = await pool.query(
-        `INSERT INTO public.properties (
-          landlord_id,
-          title,
-          description,
-          property_type,
-          monthly_rent,
-          deposit,
-          bedrooms,
-          bathrooms,
-          parking_spaces,
-          street_address,
-          suburb,
-          city,
-          province,
-          listing_status
-        )
-        VALUES (
-          $1, $2, $3, $4, $5, $6, $7,
-          $8, $9, $10, $11, $12, $13, $14
-        )
-        RETURNING *`,
-        [
-          req.landlord.user_id,
-          property.title,
-          property.description,
-          property.property_type,
-          property.rental_price,
-          property.deposit,
-          property.bedrooms,
-          property.bathrooms,
-          property.parking_spaces,
-          property.address,
-          property.suburb,
-          property.city,
-          property.province,
-          property.status
-        ]
-      );
-
-      res.status(201).json({
-        success: true,
-        message: "Your property listing has been created successfully.",
-        property: result.rows[0]
-      });
-
-    } catch (error) {
-      next(error);
-    }
-  }
-);
+        
+`INSERT INTO public.properties (
+  landlord_id,
+  title,
+  description,
+  property_type,
+  monthly_rent,
+  deposit,
+  bedrooms,
+  bathrooms,
+  parking_spaces,
+  street_address,
+  suburb,
+  city,
+  province,
+  listing_status,
+  parking_type,
+  parking_description
+)
+VALUES (
+  $1, $2, $3, $4, $5, $6, $7,
+  $8, $9, $10, $11, $12, $13, $14,
+  $15, $16
+)
+RETURNING *`,
+[
+  req.landlord.user_id,
+  property.title,
+  property.description,
+  property.property_type,
+  property.rental_price,
+  property.deposit,
+  property.bedrooms,
+  property.bathrooms,
+  property.parking_spaces,
+  property.address,
+  property.suburb,
+  property.city,
+  property.province,
+  property.status,
+  property.parking_type,
+  property.parking_description
+]
 
 // Update a property belonging to the signed-in landlord
 app.put(
