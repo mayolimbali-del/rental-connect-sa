@@ -577,6 +577,31 @@ function updatePropertyStats(properties) {
       }
     }
 
+    function renderProperties(properties) {
+      if (!propertiesList) return;
+
+      if (!properties.length) {
+        propertiesList.innerHTML = '<div class="property-card"><h3>No properties listed yet</h3><p>Add your first property to start managing your rentals.</p></div>';
+        return;
+      }
+
+      propertiesList.innerHTML = properties.map(property => `
+        <div class="property-card">
+          <h3>${escapeHTML(property.title)}</h3>
+          <p><strong>Type:</strong> ${escapeHTML(property.property_type)}</p>
+          <p><strong>Rental price:</strong> ${formatPropertyPrice(property.rental_price)} / month</p>
+          <p><strong>Location:</strong> ${escapeHTML([property.suburb, property.city, property.province].filter(Boolean).join(", "))}</p>
+          <p><strong>Bedrooms:</strong> ${escapeHTML(property.bedrooms)}</p>
+          <p><strong>Bathrooms:</strong> ${escapeHTML(property.bathrooms)}</p>
+          <p><strong>Status:</strong> ${escapeHTML(property.status || "Not specified")}</p>
+          <div class="property-card-actions">
+            <button type="button" data-action="edit" data-property-id="${escapeHTML(property.id)}">EDIT</button>
+            <button type="button" class="delete-property" data-action="delete" data-property-id="${escapeHTML(property.id)}">DELETE</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
     function resetPropertyForm() {
       if (!propertyForm) return;
       propertyForm.reset();
