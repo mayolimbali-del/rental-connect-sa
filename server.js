@@ -766,6 +766,62 @@ app.get(
   }
 );
 
+ // Get property photographs
+app.get(
+  "/api/landlord/properties/:id/photos",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    try {
+      const propertyId = req.params.id;
+
+      if (!isValidUuid(propertyId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid property ID."
+        });
+      }
+
+      const propertyResult = await pool.query(
+        `SELECT id
+         FROM public.properties
+         WHERE id = $1 AND landlord_id = $2`,
+        [propertyId, req.landlord.user_id]
+      );
+
+      if (propertyResult.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Property not found or you do not have permission."
+        });
+      }
+
+      const mediaResult = await pool.query(
+        `SELECT id, property_id, media_url, media_type, display_order, created_at
+         FROM public.property_media
+         WHERE property_id = $1
+         ORDER BY media_type ASC, display_order ASC, created_at ASC`,
+        [propertyId]
+      );
+
+      const photos = await Promise.all(
+        mediaResult.rows.map(async photo => ({
+          ...photo,
+          photo_url: await createPhotoUrl(photo.media_url)
+        }))
+      );
+
+      return res.json({
+        success: true,
+        photos
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
  // Upload a property photograph
 app.post(
   "/api/landlord/properties/:id/photos",
