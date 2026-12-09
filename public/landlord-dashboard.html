@@ -565,12 +565,30 @@ console.log("PROPERTY STATUS CHECK:", properties.map(property => ({
       propertiesList.innerHTML = "<p>Loading your properties...</p>";
       try {
         const result = await propertyAPI("/api/landlord/properties");
-        landlordProperties = (Array.isArray(result.properties) ? result.properties : []).map(property => ({
-  ...property,
-  rental_price: property.rental_price ?? property.monthly_rent,
-  status: property.status ?? property.listing_status,
-  address: property.address ?? property.street_address
-}));
+       
+landlordProperties = (Array.isArray(result.properties) ? result.properties : []).map(property => {
+  const databaseStatus = String(
+    property.listing_status ?? property.status ?? ""
+  ).trim().toLowerCase();
+
+  let displayStatus = databaseStatus;
+
+  if (databaseStatus === "published") {
+    displayStatus = "available";
+  } else if (databaseStatus === "rented") {
+    displayStatus = "occupied";
+  } else if (databaseStatus === "removed") {
+    displayStatus = "unavailable";
+  }
+
+  return {
+    ...property,
+    rental_price: property.rental_price ?? property.monthly_rent,
+    status: displayStatus,
+    address: property.address ?? property.street_address
+  };
+});
+
         updatePropertyStats(landlordProperties);
         renderProperties(landlordProperties);
         showPropertyMessage("");
