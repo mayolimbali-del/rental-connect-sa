@@ -289,7 +289,45 @@
               <div class="form-field"><label for="propertyProvince">Province *</label><select id="propertyProvince" required><option value="">Select province</option><option>Eastern Cape</option><option>Western Cape</option><option>Gauteng</option><option>KwaZulu-Natal</option><option>Free State</option><option>Limpopo</option><option>Mpumalanga</option><option>North West</option><option>Northern Cape</option></select></div>
               <div class="form-field"><label for="propertyPostalCode">Postal code</label><input id="propertyPostalCode" maxlength="20" placeholder="Postal code"></div>
               <div class="form-field"><label for="propertyStatus">Property availability *</label><select id="propertyStatus" required><option value="available">Available</option><option value="occupied">Occupied</option><option value="pending">Pending</option><option value="unavailable">Unavailable</option></select></div>
-              <div class="form-field full-width"><div class="readonly-note">Property photographs and GPS location selection will be added in the next development stage. You can save the property details now.</div></div>
+              
+<div class="form-field full-width">
+  <div class="readonly-note">
+    Save your property details first. You can then upload and manage its photographs below.
+  </div>
+</div>
+
+<div id="propertyPhotoSection" class="full-width" style="display:none;">
+  <h3>PROPERTY PHOTOGRAPHS</h3>
+  <p>Add at least 5 main property photographs before making your listing available. You can upload up to 20.</p>
+
+  <label for="propertyPhotos">Main property photographs</label>
+  <input
+    id="propertyPhotos"
+    type="file"
+    accept="image/jpeg,image/png,image/webp"
+    multiple
+  >
+
+  <div id="propertyPhotoStatus" role="status" aria-live="polite"></div>
+  <div id="propertyPhotoGallery"></div>
+
+  <hr>
+
+  <h3>PARKING PHOTOGRAPHS</h3>
+  <p>Upload up to 5 photographs showing the parking facilities. These do not count towards the 5 main photographs.</p>
+
+  <label for="parkingPhotos">Parking photographs</label>
+  <input
+    id="parkingPhotos"
+    type="file"
+    accept="image/jpeg,image/png,image/webp"
+    multiple
+  >
+
+  <div id="parkingPhotoStatus" role="status" aria-live="polite"></div>
+  <div id="parkingPhotoGallery"></div>
+</div>
+
               <div class="profile-form-actions"><button class="gold-button" id="savePropertyBtn" type="submit">SAVE PROPERTY</button><button class="secondary-button" id="cancelPropertyBtn" type="button">CANCEL</button></div>
               <div id="propertyFormStatus" class="full-width" role="status" aria-live="polite"></div>
             </form>
