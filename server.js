@@ -290,6 +290,7 @@ function readImage(body) {
 }
 
 // Validate and prepare property details
+
 function prepareProperty(body) {
   const text = (value, maxLength) => {
     if (typeof value !== "string") return "";
@@ -316,6 +317,9 @@ function prepareProperty(body) {
   const bathrooms = number(body.bathrooms, 0);
   const parkingSpaces = number(body.parking_spaces, 0);
 
+  const parkingType = text(body.parking_type, 100);
+  const parkingDescription = text(body.parking_description, 2000);
+
   const address = text(body.address, 2000);
   const suburb = text(body.suburb, 120);
   const city = text(body.city, 120);
@@ -334,27 +338,28 @@ function prepareProperty(body) {
       ? null
       : number(body.longitude, NaN);
 
- const statusMap = {
-  available: "published",
-  occupied: "rented",
-  pending: "pending",
-  unavailable: "removed"
-};
+  const statusMap = {
+    available: "published",
+    occupied: "rented",
+    pending: "pending",
+    unavailable: "removed"
+  };
 
-const allowedStatuses = [
-  "draft",
-  "pending",
-  "published",
-  "rented",
-  "rejected",
-  "removed"
-];
+  const allowedStatuses = [
+    "draft",
+    "pending",
+    "published",
+    "rented",
+    "rejected",
+    "removed"
+  ];
 
-const requestedStatus =
-  text(body.status, 30).toLowerCase() || "available";
+  const requestedStatus =
+    text(body.status, 30).toLowerCase() || "available";
 
-const status =
-  statusMap[requestedStatus] || requestedStatus;
+  const status =
+    statusMap[requestedStatus] || requestedStatus;
+
   if (!title) {
     return { error: "Please enter a property title." };
   }
@@ -421,6 +426,8 @@ const status =
       bedrooms,
       bathrooms,
       parking_spaces: parkingSpaces,
+      parking_type: parkingType || null,
+      parking_description: parkingDescription || null,
       address,
       suburb: suburb || null,
       city,
