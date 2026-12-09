@@ -553,6 +553,77 @@ async function loadPropertyPhotos(propertyId) {
   }
 }
 
+async function replacePropertyPhoto(photoId, mediaType) {
+  const propertyId = document.getElementById("propertyId").value;
+
+  if (!propertyId) {
+    alert("Please save the property before replacing photographs.");
+    return;
+  }
+
+  const picker = document.createElement("input");
+  picker.type = "file";
+  picker.accept = "image/jpeg,image/png,image/webp";
+  picker.style.display = "none";
+
+  document.body.appendChild(picker);
+
+  picker.addEventListener("cancel", () => picker.remove());
+
+  picker.addEventListener("change", async () => {
+    const file = picker.files[0];
+    picker.remove();
+
+    if (!file) return;
+
+    const status = document.getElementById(
+      mediaType === "parking" ? "parkingPhotoStatus" : "propertyPhotoStatus"
+    );
+
+    try {
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        throw new Error("Please select a JPG, PNG or WebP image.");
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        throw new Error("The photograph must not exceed 5MB.");
+      }
+
+      status.textContent = "Replacing photograph. Please wait...";
+      status.style.color = "#d6ad55";
+
+      const imageData = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("Could not read the selected photograph."));
+        reader.readAsDataURL(file);
+      });
+
+      const result = await propertyPhotoRequest(
+        `/api/landlord/properties/${encodeURIComponent(propertyId)}/photos/${encodeURIComponent(photoId)}`,
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            image: imageData,
+            contentType: file.type
+          })
+        }
+      );
+
+      await loadPropertyPhotos(propertyId);
+
+      status.textContent = result.message || "Photograph replaced successfully.";
+      status.style.color = "#d6ad55";
+
+    } catch (error) {
+      status.textContent = error.message;
+      status.style.color = "#e32636";
+    }
+  });
+
+  picker.click();
+}
+
 // Upload selected photographs
 async function uploadPropertyPhotos(files, mediaType) {
   const propertyId = document.getElementById("propertyId").value;
