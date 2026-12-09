@@ -192,12 +192,37 @@
             <div class="verified">✓ Your landlord account has been successfully verified</div>
           </div>
           <div class="section-heading"><div><h2>Business Overview</h2><p>Your rental activity at a glance</p></div></div>
-          <div class="stats-grid">
-            <div class="stat-card"><div class="stat-top"><span class="stat-icon">⌂</span></div><div class="stat-value">—</div><div class="stat-label">Total Properties</div><div class="stat-note">Live property statistics coming soon</div></div>
-            <div class="stat-card"><div class="stat-top"><span class="stat-icon">✉</span></div><div class="stat-value">—</div><div class="stat-label">New Enquiries</div><div class="stat-note">Live enquiry statistics coming soon</div></div>
-            <div class="stat-card"><div class="stat-top"><span class="stat-icon">▣</span></div><div class="stat-value">—</div><div class="stat-label">Viewing Requests</div><div class="stat-note">Live viewing statistics coming soon</div></div>
-            <div class="stat-card"><div class="stat-top"><span class="stat-icon">R</span></div><div class="stat-value">—</div><div class="stat-label">Monthly Rental Income</div><div class="stat-note">Financial tracking coming soon</div></div>
-          </div>
+         
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-top"><span class="stat-icon">⌂</span></div>
+    <div class="stat-value" id="overviewTotalProperties">0</div>
+    <div class="stat-label">Total Properties</div>
+    <div class="stat-note">Your registered rental properties</div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-top"><span class="stat-icon">✉</span></div>
+    <div class="stat-value" id="overviewNewEnquiries">0</div>
+    <div class="stat-label">New Enquiries</div>
+    <div class="stat-note">New tenant enquiries</div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-top"><span class="stat-icon">▣</span></div>
+    <div class="stat-value" id="overviewViewingRequests">0</div>
+    <div class="stat-label">Viewing Requests</div>
+    <div class="stat-note">Requested property viewings</div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-top"><span class="stat-icon">R</span></div>
+    <div class="stat-value" id="overviewRentalIncome">R0.00</div>
+    <div class="stat-label">Monthly Rental Income</div>
+    <div class="stat-note">Based on your occupied properties</div>
+  </div>
+</div>
+
           <div class="section-heading"><div><h2>Quick Actions</h2><p>Access your most important tools</p></div></div>
           <div class="actions-grid">
             <button class="action-card" data-go="add-property"><span class="action-icon">＋</span><strong>Add a Property</strong><span>Create a new rental listing</span></button>
@@ -558,6 +583,7 @@ console.log("PROPERTY STATUS CHECK:", properties.map(property => ({
   document.getElementById("propertyTotal").textContent = total;
   document.getElementById("propertyAvailable").textContent = available;
   document.getElementById("propertyOccupied").textContent = occupied;
+  document.getElementById("overviewTotalProperties").textContent = total;
 }
 
     async function loadProperties() {
