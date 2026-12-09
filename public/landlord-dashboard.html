@@ -690,35 +690,49 @@ landlordProperties = (Array.isArray(result.properties) ? result.properties : [])
       showPropertyFormMessage("");
     }
 
-    function editProperty(propertyId) {
-      const property = landlordProperties.find(item => String(item.id) === String(propertyId));
-      if (!property) {
-        showPropertyMessage("Property not found. Please refresh your list.", true);
-        return;
-      }
-      const fields = {
-        propertyId:property.id, propertyTitle:property.title,
-        propertyDescription:property.description || "", propertyType:property.property_type,
-        propertyPrice:property.monthly_rent, propertyDeposit:property.deposit ?? 0,
-        propertyBedrooms:property.bedrooms ?? 0, propertyBathrooms:property.bathrooms ?? 0,
-        propertyParking:property.parking_spaces ?? 0, propertyAddress:property.street_address,
-propertySuburb:property.suburb || "", propertyCity:property.city,
-propertyProvince:property.province, propertyPostalCode:"",
-propertyStatus:({
-  published:"available",
-  rented:"occupied",
-  pending:"pending",
-  removed:"unavailable"
-})[property.listing_status] || "available"
-      };
-      Object.entries(fields).forEach(([id, value]) => {
-        const field = document.getElementById(id);
-        if (field) field.value = value ?? "";
-      });
-      document.getElementById("savePropertyBtn").textContent = "UPDATE PROPERTY";
-      showPropertyFormMessage("You are editing this property.");
-      showPage("add-property");
-    }
+   
+function editProperty(propertyId) {
+  const property = landlordProperties.find(item => String(item.id) === String(propertyId));
+
+  if (!property) {
+    showPropertyMessage("Property not found. Please refresh your list.", true);
+    return;
+  }
+
+  const fields = {
+    propertyId: property.id,
+    propertyTitle: property.title,
+    propertyDescription: property.description || "",
+    propertyType: property.property_type,
+    propertyPrice: property.monthly_rent,
+    propertyDeposit: property.deposit ?? 0,
+    propertyBedrooms: property.bedrooms ?? 0,
+    propertyBathrooms: property.bathrooms ?? 0,
+    propertyParking: property.parking_spaces ?? 0,
+    propertyParkingType: property.parking_type || "",
+    propertyParkingDescription: property.parking_description || "",
+    propertyAddress: property.street_address,
+    propertySuburb: property.suburb || "",
+    propertyCity: property.city,
+    propertyProvince: property.province,
+    propertyPostalCode: "",
+    propertyStatus: ({
+      published: "available",
+      rented: "occupied",
+      pending: "pending",
+      removed: "unavailable"
+    })[property.listing_status] || "available"
+  };
+
+  Object.entries(fields).forEach(([id, value]) => {
+    const field = document.getElementById(id);
+    if (field) field.value = value ?? "";
+  });
+
+  document.getElementById("savePropertyBtn").textContent = "UPDATE PROPERTY";
+  showPropertyFormMessage("You are editing this property.");
+  showPage("add-property");
+}
 
     async function deleteProperty(propertyId) {
       const property = landlordProperties.find(item => String(item.id) === String(propertyId));
