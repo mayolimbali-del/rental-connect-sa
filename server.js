@@ -889,7 +889,7 @@ app.put(
           property.province,
           property.status,
           req.params.id,
-          req.landlord.landlord_profile_id
+          req.landlord.user_id
         ]
       );
 
