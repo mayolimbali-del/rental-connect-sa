@@ -559,7 +559,7 @@
         <div class="property-card">
           <h3>${escapeHTML(property.title)}</h3>
           <p><strong>Type:</strong> ${escapeHTML(property.property_type)}</p>
-          <p><strong>Rental price:</strong> ${formatPropertyPrice(property.rental_price)} / month</p>
+          <p><strong>Rental price:</strong> ${formatPropertyPrice(property.monthly_rent)} / month</p>
           <p><strong>Location:</strong> ${escapeHTML([property.suburb, property.city, property.province].filter(Boolean).join(", "))}</p>
           <p><strong>Bedrooms:</strong> ${escapeHTML(property.bedrooms)}</p>
           <p><strong>Bathrooms:</strong> ${escapeHTML(property.bathrooms)}</p>
@@ -577,7 +577,12 @@
       propertiesList.innerHTML = "<p>Loading your properties...</p>";
       try {
         const result = await propertyAPI("/api/landlord/properties");
-        landlordProperties = Array.isArray(result.properties) ? result.properties : [];
+        landlordProperties = (Array.isArray(result.properties) ? result.properties : []).map(property => ({
+  ...property,
+  rental_price: property.rental_price ?? property.monthly_rent,
+  status: property.status ?? property.listing_status,
+  address: property.address ?? property.street_address
+}));
         updatePropertyStats(landlordProperties);
         renderProperties(landlordProperties);
         showPropertyMessage("");
@@ -604,12 +609,17 @@
       const fields = {
         propertyId:property.id, propertyTitle:property.title,
         propertyDescription:property.description || "", propertyType:property.property_type,
-        propertyPrice:property.rental_price, propertyDeposit:property.deposit ?? 0,
+        propertyPrice:property.monthly_rent, propertyDeposit:property.deposit ?? 0,
         propertyBedrooms:property.bedrooms ?? 0, propertyBathrooms:property.bathrooms ?? 0,
-        propertyParking:property.parking_spaces ?? 0, propertyAddress:property.address,
-        propertySuburb:property.suburb || "", propertyCity:property.city,
-        propertyProvince:property.province, propertyPostalCode:property.postal_code || "",
-        propertyStatus:property.status
+        propertyParking:property.parking_spaces ?? 0, propertyAddress:property.street_address,
+propertySuburb:property.suburb || "", propertyCity:property.city,
+propertyProvince:property.province, propertyPostalCode:"",
+propertyStatus:({
+  published:"available",
+  rented:"occupied",
+  pending:"pending",
+  removed:"unavailable"
+})[property.listing_status] || "available"
       };
       Object.entries(fields).forEach(([id, value]) => {
         const field = document.getElementById(id);
