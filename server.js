@@ -999,6 +999,144 @@ app.delete(
   }
 );
 
+// Replace an existing property photograph
+app.put(
+  "/api/landlord/properties/:id/photos/:photoId",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    let newObjectKey;
+    let replacementSaved = false;
+
+    try {
+      const propertyId = req.params.id;
+      const photoId = req.params.photoId;
+
+      if (!isValidUuid(propertyId) || !isValidUuid(photoId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid property or photo ID."
+        });
+      }
+
+      const propertyResult = await pool.query(
+        `SELECT id
+         FROM public.properties
+         WHERE id = $1 AND landlord_id = $2`,
+        [propertyId, req.landlord.user_id]
+      );
+
+      if (propertyResult.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Property not found or you do not have permission."
+        });
+      }
+
+      const photoResult = await pool.query(
+        `SELECT id, media_url, media_type, display_order
+         FROM public.property_media
+         WHERE id = $1
+           AND property_id = $2
+           AND media_type IN ('image', 'parking')`,
+        [photoId, propertyId]
+      );
+
+      if (photoResult.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Photograph not found."
+        });
+      }
+
+      const existingPhoto = photoResult.rows[0];
+
+      const { buffer, contentType } = readImage(req.body);
+
+      const extensions = {
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp"
+      };
+
+      newObjectKey =
+        `property-photos/${propertyId}/${existingPhoto.media_type}/` +
+        `${crypto.randomUUID()}.${extensions[contentType]}`;
+
+      await getS3Client().send(
+        new PutObjectCommand({
+          Bucket: BUCKET,
+          Key: newObjectKey,
+          Body: buffer,
+          ContentType: contentType,
+          CacheControl: "private, max-age=300"
+        })
+      );
+
+      const photoUrl = await createPhotoUrl(newObjectKey);
+
+      const updateResult = await pool.query(
+        `UPDATE public.property_media
+         SET media_url = $1
+         WHERE id = $2 AND property_id = $3
+         RETURNING *`,
+        [newObjectKey, photoId, propertyId]
+      );
+
+      if (updateResult.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Photograph could not be replaced."
+        });
+      }
+
+      replacementSaved = true;
+
+      try {
+        await getS3Client().send(
+          new DeleteObjectCommand({
+            Bucket: BUCKET,
+            Key: existingPhoto.media_url
+          })
+        );
+      } catch (storageError) {
+        console.error(
+          "Old photograph cleanup failed:",
+          storageError.message
+        );
+      }
+
+      return res.json({
+        success: true,
+        message: "Photograph replaced successfully.",
+        photo: {
+          ...updateResult.rows[0],
+          photo_url: photoUrl
+        }
+      });
+
+    } catch (error) {
+      if (newObjectKey && !replacementSaved) {
+        try {
+          await getS3Client().send(
+            new DeleteObjectCommand({
+              Bucket: BUCKET,
+              Key: newObjectKey
+            })
+          );
+        } catch (cleanupError) {
+          console.error(
+            "Replacement photo cleanup failed:",
+            cleanupError.message
+          );
+        }
+      }
+
+      next(error);
+    }
+  }
+);
+
  // Upload a property photograph
 app.post(
   "/api/landlord/properties/:id/photos",
