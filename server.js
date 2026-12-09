@@ -745,7 +745,7 @@ app.get(
          FROM public.properties
          WHERE landlord_id = $1
          ORDER BY created_at DESC`,
-        [req.landlord.landlord_profile_id]
+        [req.landlord.user_id]
       );
 
       res.json({
