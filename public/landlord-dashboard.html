@@ -1435,47 +1435,234 @@ landlordProperties = (Array.isArray(result.properties) ? result.properties : [])
     }
 
     
-function renderProperties(properties) {
+
+async function renderProperties(properties) {
   if (!propertiesList) return;
 
   if (!properties.length) {
-    propertiesList.innerHTML = '<div class="property-card"><h3>No properties listed yet</h3><p>Add your first property to start managing your rentals.</p></div>';
+    propertiesList.innerHTML = `
+      <div style="background:#151515;padding:35px;border-radius:12px;text-align:center;">
+        <h3 style="color:#d6ad55;">No properties listed yet</h3>
+        <p style="color:#aaa;">Add your first property to start managing your rentals.</p>
+      </div>
+    `;
     return;
   }
 
-  propertiesList.innerHTML = properties.map(property => `
-    <div class="property-card">
-      <h3>${escapeHTML(property.title)}</h3>
-      <p><strong>Type:</strong> ${escapeHTML(property.property_type)}</p>
-      <p><strong>Rental price:</strong> ${formatPropertyPrice(property.rental_price)} / month</p>
-      <p><strong>Location:</strong> ${escapeHTML([property.suburb, property.city, property.province].filter(Boolean).join(", "))}</p>
-      <p><strong>Bedrooms:</strong> ${escapeHTML(property.bedrooms)}</p>
-      <p><strong>Bathrooms:</strong> ${escapeHTML(property.bathrooms)}</p>
-      <p><strong>Parking spaces:</strong> ${escapeHTML(property.parking_spaces ?? 0)}</p>
-      ${property.parking_type ? `<p><strong>Parking type:</strong> ${escapeHTML(property.parking_type)}</p>` : ""}
-      ${property.parking_description ? `<p><strong>Parking description:</strong> ${escapeHTML(property.parking_description)}</p>` : ""}
-      <p><strong>Status:</strong> ${escapeHTML(property.status || "Not specified")}</p>
-     <div class="property-card-actions">
-  <button type="button" data-action="preview" data-property-id="${escapeHTML(property.id)}">VIEW AS TENANT</button>
-  <button type="button" data-action="edit" data-property-id="${escapeHTML(property.id)}">EDIT</button>
-  <button type="button" class="delete-property" data-action="delete" data-property-id="${escapeHTML(property.id)}">DELETE</button>
-</div>
+  const statusStyles = {
+    available: "background:#173c2b;color:#7ee2a8;",
+    pending: "background:#493a17;color:#f4d477;",
+    occupied: "background:#263b52;color:#9bcaff;",
+    unavailable: "background:#49252a;color:#ff9ca5;"
+  };
+
+  propertiesList.innerHTML = `
+    <div style="
+      display:grid;
+      grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));
+      gap:20px;
+      width:100%;
+    ">
+      ${properties.map(property => {
+        const status = String(property.status || "Not specified").toLowerCase();
+        const statusStyle = statusStyles[status] || "background:#333;color:#ddd;";
+
+        return `
+          <article data-property-card="${escapeHTML(property.id)}" style="
+            background:#151515;
+            border:1px solid #303030;
+            border-radius:13px;
+            overflow:hidden;
+            min-width:0;
+            box-shadow:0 5px 18px rgba(0,0,0,.2);
+          ">
+            <div style="
+              height:220px;
+              background:#202020;
+              position:relative;
+              overflow:hidden;
+            ">
+              <img
+                data-property-image="${escapeHTML(property.id)}"
+                alt="${escapeHTML(property.title)}"
+                style="
+                  width:100%;
+                  height:100%;
+                  object-fit:cover;
+                  display:none;
+                "
+              >
+              <div data-property-placeholder="${escapeHTML(property.id)}" style="
+                width:100%;
+                height:100%;
+                display:flex;
+                align-items:center;
+                justify-content:center;
+                flex-direction:column;
+                color:#999;
+                gap:8px;
+              ">
+                <span style="font-size:36px;">⌂</span>
+                <span style="font-size:13px;">Property photograph</span>
+              </div>
+              <span style="
+                position:absolute;
+                top:13px;
+                right:13px;
+                padding:7px 12px;
+                border-radius:20px;
+                font-size:11px;
+                font-weight:bold;
+                text-transform:uppercase;
+                ${statusStyle}
+              ">${escapeHTML(property.status || "Not specified")}</span>
+            </div>
+
+            <div style="padding:19px;">
+              <h3 style="
+                color:#fff;
+                font-size:19px;
+                margin:0 0 8px;
+                overflow-wrap:anywhere;
+              ">${escapeHTML(property.title)}</h3>
+
+              <p style="color:#aaa;font-size:13px;margin:0 0 13px;">
+                ${escapeHTML([property.suburb, property.city, property.province].filter(Boolean).join(", "))}
+              </p>
+
+              <div style="
+                color:#d6ad55;
+                font-size:23px;
+                font-weight:bold;
+                margin-bottom:16px;
+              ">
+                ${formatPropertyPrice(property.rental_price)}
+                <span style="font-size:12px;color:#aaa;font-weight:normal;">/ month</span>
+              </div>
+
+              <div style="
+                display:grid;
+                grid-template-columns:repeat(3,minmax(0,1fr));
+                gap:8px;
+                border-top:1px solid #303030;
+                border-bottom:1px solid #303030;
+                padding:13px 0;
+                margin-bottom:17px;
+              ">
+                <div>
+                  <strong style="display:block;color:#d6ad55;font-size:16px;">
+                    ${escapeHTML(property.bedrooms ?? 0)}
+                  </strong>
+                  <span style="font-size:11px;color:#aaa;">Bedrooms</span>
+                </div>
+                <div>
+                  <strong style="display:block;color:#d6ad55;font-size:16px;">
+                    ${escapeHTML(property.bathrooms ?? 0)}
+                  </strong>
+                  <span style="font-size:11px;color:#aaa;">Bathrooms</span>
+                </div>
+                <div>
+                  <strong style="display:block;color:#d6ad55;font-size:16px;">
+                    ${escapeHTML(property.parking_spaces ?? 0)}
+                  </strong>
+                  <span style="font-size:11px;color:#aaa;">Parking</span>
+                </div>
+              </div>
+
+              <p style="font-size:13px;color:#bbb;margin:0 0 15px;">
+                <strong>Type:</strong> ${escapeHTML(property.property_type)}
+              </p>
+
+              <div style="
+                display:flex;
+                flex-wrap:wrap;
+                gap:8px;
+              ">
+                <button type="button"
+                  data-action="preview"
+                  data-property-id="${escapeHTML(property.id)}"
+                  style="
+                    flex:1 1 100%;
+                    background:#d6ad55;color:#080808;
+                    border:0;border-radius:6px;
+                    padding:12px 8px;font-weight:bold;cursor:pointer;
+                  ">
+                  VIEW AS TENANT
+                </button>
+
+                <button type="button"
+                  data-action="edit"
+                  data-property-id="${escapeHTML(property.id)}"
+                  style="
+                    flex:1;background:#292929;color:#fff;
+                    border:1px solid #555;border-radius:6px;
+                    padding:11px;cursor:pointer;
+                  ">
+                  EDIT
+                </button>
+
+                <button type="button"
+                  class="delete-property"
+                  data-action="delete"
+                  data-property-id="${escapeHTML(property.id)}"
+                  style="
+                    flex:1;background:#321b1e;color:#ff9ca5;
+                    border:1px solid #633138;border-radius:6px;
+                    padding:11px;cursor:pointer;
+                  ">
+                  DELETE
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("")}
     </div>
-  `).join("");
+  `;
+
+  // Load each property's first main photograph as its cover image.
+  await Promise.all(properties.map(async property => {
+    try {
+      const result = await propertyPhotoRequest(
+        `/api/landlord/properties/${encodeURIComponent(property.id)}/photos`
+      );
+
+      const coverPhoto = (result.photos || []).find(
+        photo => photo.media_type === "image"
+      );
+
+      if (!coverPhoto) return;
+
+      const image = propertiesList.querySelector(
+        `img[data-property-image="${CSS.escape(String(property.id))}"]`
+      );
+
+      const placeholder = propertiesList.querySelector(
+        `[data-property-placeholder="${CSS.escape(String(property.id))}"]`
+      );
+
+      if (image && placeholder) {
+        image.src = coverPhoto.photo_url;
+        image.style.display = "block";
+        placeholder.style.display = "none";
+      }
+    } catch (error) {
+      console.warn("Could not load property cover photograph:", error.message);
+    }
+  }));
 }
 
-
-    
 function resetPropertyForm() {
   if (!propertyForm) return;
 
   propertyForm.reset();
-propertyPhotos = [];
-parkingPhotos = [];
+
+  propertyPhotos = [];
+  parkingPhotos = [];
+
   document.getElementById("propertyId").value = "";
   document.getElementById("savePropertyBtn").textContent = "SAVE PROPERTY";
 
-  // Hide and clear the photograph gallery
   const photoSection = document.getElementById("propertyPhotoSection");
   if (photoSection) photoSection.style.display = "none";
 
@@ -1499,11 +1686,7 @@ parkingPhotos = [];
 
   showPropertyFormMessage("");
 }
-
-
-   
-
-function editProperty(propertyId) {
+    function editProperty(propertyId) {
   const property = landlordProperties.find(
     item => String(item.id) === String(propertyId)
   );
@@ -1513,44 +1696,50 @@ function editProperty(propertyId) {
     return;
   }
 
-  const fields = {
-    propertyId: property.id,
-    propertyTitle: property.title,
-    propertyDescription: property.description || "",
-    propertyType: property.property_type,
-    propertyPrice: property.monthly_rent,
-    propertyDeposit: property.deposit ?? 0,
-    propertyBedrooms: property.bedrooms ?? 0,
-    propertyBathrooms: property.bathrooms ?? 0,
-    propertyParking: property.parking_spaces ?? 0,
-    propertyParkingType: property.parking_type || "",
-    propertyParkingDescription: property.parking_description || "",
-    propertyAddress: property.street_address,
-    propertySuburb: property.suburb || "",
-    propertyCity: property.city,
-    propertyProvince: property.province,
-    propertyPostalCode: "",
-    propertyStatus: ({
-      published: "available",
-      rented: "occupied",
-      pending: "pending",
-      removed: "unavailable"
-    })[property.listing_status] || "available"
-  };
+  document.getElementById("propertyId").value = property.id;
+  document.getElementById("propertyTitle").value = property.title || "";
+  document.getElementById("propertyDescription").value = property.description || "";
+  document.getElementById("propertyType").value = property.property_type || "";
+  document.getElementById("propertyPrice").value =
+    property.rental_price ?? property.monthly_rent ?? "";
+  document.getElementById("propertyDeposit").value = property.deposit ?? "";
+  document.getElementById("propertyBedrooms").value = property.bedrooms ?? 0;
+  document.getElementById("propertyBathrooms").value = property.bathrooms ?? 0;
+  document.getElementById("propertyParking").value = property.parking_spaces ?? 0;
+  document.getElementById("propertyParkingType").value = property.parking_type || "";
+  document.getElementById("propertyParkingDescription").value =
+    property.parking_description || "";
+  document.getElementById("propertyAddress").value =
+    property.address ?? property.street_address ?? "";
+  document.getElementById("propertySuburb").value = property.suburb || "";
+  document.getElementById("propertyCity").value = property.city || "";
+  document.getElementById("propertyProvince").value = property.province || "";
+  document.getElementById("propertyPostalCode").value = property.postal_code || "";
 
-  Object.entries(fields).forEach(([id, value]) => {
-    const field = document.getElementById(id);
-    if (field) field.value = value ?? "";
-  });
+  const status = String(
+    property.listing_status ?? property.status ?? "pending"
+  ).toLowerCase();
+
+  let formStatus = status;
+
+  if (status === "published" || status === "available") {
+    formStatus = "published";
+  } else if (status === "rented" || status === "occupied") {
+    formStatus = "rented";
+  } else if (status === "removed" || status === "unavailable") {
+    formStatus = "removed";
+  }
+
+  document.getElementById("propertyStatus").value = formStatus;
 
   document.getElementById("savePropertyBtn").textContent = "UPDATE PROPERTY";
+
   showPropertyFormMessage("You are editing this property.");
+
   showPage("add-property");
 
   loadPropertyPhotos(property.id);
 }
-
-
     async function deleteProperty(propertyId) {
       const property = landlordProperties.find(item => String(item.id) === String(propertyId));
       if (!property) return;
