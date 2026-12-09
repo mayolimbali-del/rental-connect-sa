@@ -566,24 +566,31 @@
     }
 
     
+
 function updatePropertyStats(properties) {
   const total = properties.length;
 
   const available = properties.filter(property =>
-    String(property.status ?? property.listing_status ?? "").trim().toLowerCase().includes("available")
+    String(property.status || property.listing_status || "").trim().toLowerCase() === "available"
   ).length;
 
-  const occupied = properties.filter(property =>
+  const occupiedProperties = properties.filter(property =>
     String(property.status || property.listing_status || "").trim().toLowerCase() === "occupied"
-  ).length;
-console.log("PROPERTY STATUS CHECK:", properties.map(property => ({
-  status: property.status,
-  listing_status: property.listing_status
-})), "Available count:", available);
+  );
+
+  const occupied = occupiedProperties.length;
+
+  const monthlyIncome = occupiedProperties.reduce((sum, property) => {
+    return sum + (Number(property.rental_price ?? property.monthly_rent) || 0);
+  }, 0);
+
   document.getElementById("propertyTotal").textContent = total;
   document.getElementById("propertyAvailable").textContent = available;
   document.getElementById("propertyOccupied").textContent = occupied;
   document.getElementById("overviewTotalProperties").textContent = total;
+
+  document.getElementById("overviewRentalIncome").textContent =
+    formatPropertyPrice(monthlyIncome);
 }
 
     async function loadProperties() {
