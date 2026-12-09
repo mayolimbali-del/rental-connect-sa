@@ -1083,10 +1083,11 @@ function renderProperties(properties) {
       ${property.parking_type ? `<p><strong>Parking type:</strong> ${escapeHTML(property.parking_type)}</p>` : ""}
       ${property.parking_description ? `<p><strong>Parking description:</strong> ${escapeHTML(property.parking_description)}</p>` : ""}
       <p><strong>Status:</strong> ${escapeHTML(property.status || "Not specified")}</p>
-      <div class="property-card-actions">
-        <button type="button" data-action="edit" data-property-id="${escapeHTML(property.id)}">EDIT</button>
-        <button type="button" class="delete-property" data-action="delete" data-property-id="${escapeHTML(property.id)}">DELETE</button>
-      </div>
+     <div class="property-card-actions">
+  <button type="button" data-action="preview" data-property-id="${escapeHTML(property.id)}">VIEW AS TENANT</button>
+  <button type="button" data-action="edit" data-property-id="${escapeHTML(property.id)}">EDIT</button>
+  <button type="button" class="delete-property" data-action="delete" data-property-id="${escapeHTML(property.id)}">DELETE</button>
+</div>
     </div>
   `).join("");
 }
