@@ -855,62 +855,47 @@ app.put(
 
     try {
       const result = await pool.query(
-        `UPDATE public.properties
-         SET
-           title = $1,
-           description = $2,
-           property_type = $3,
-           monthly_rent = $4,
-           deposit = $5,
-           bedrooms = $6,
-           bathrooms = $7,
-           parking_spaces = $8,
-           street_address = $9,
-           suburb = $10,
-           city = $11,
-           province = $12,
-           listing_status = $13,
-           updated_at = NOW()
-         WHERE id = $14
-           AND landlord_id = $15
-         RETURNING *`,
-        [
-          property.title,
-          property.description,
-          property.property_type,
-          property.rental_price,
-          property.deposit,
-          property.bedrooms,
-          property.bathrooms,
-          property.parking_spaces,
-          property.address,
-          property.suburb,
-          property.city,
-          property.province,
-          property.status,
-          req.params.id,
-          req.landlord.user_id
-        ]
-      );
-
-      if (result.rows.length === 0) {
-        return res.status(404).json({
-          success: false,
-          message: "Property not found or you do not have permission to edit it."
-        });
-      }
-
-      res.json({
-        success: true,
-        message: "Your property listing has been updated successfully.",
-        property: result.rows[0]
-      });
-
-    } catch (error) {
-      next(error);
-    }
-  }
-);
+       
+`UPDATE public.properties
+ SET
+   title = $1,
+   description = $2,
+   property_type = $3,
+   monthly_rent = $4,
+   deposit = $5,
+   bedrooms = $6,
+   bathrooms = $7,
+   parking_spaces = $8,
+   street_address = $9,
+   suburb = $10,
+   city = $11,
+   province = $12,
+   listing_status = $13,
+   parking_type = $14,
+   parking_description = $15,
+   updated_at = NOW()
+ WHERE id = $16
+   AND landlord_id = $17
+ RETURNING *`,
+[
+  property.title,
+  property.description,
+  property.property_type,
+  property.rental_price,
+  property.deposit,
+  property.bedrooms,
+  property.bathrooms,
+  property.parking_spaces,
+  property.address,
+  property.suburb,
+  property.city,
+  property.province,
+  property.status,
+  property.parking_type,
+  property.parking_description,
+  req.params.id,
+  req.landlord.user_id
+]
 
 // Delete a property belonging to the signed-in landlord
 app.delete(
