@@ -407,6 +407,295 @@
     const propertyMessage = document.getElementById("propertyMessage");
     const propertyFormStatus = document.getElementById("propertyFormStatus");
 
+// ==========================================
+// RENTAL CONNECT SA - PROPERTY PHOTO GALLERY
+// ==========================================
+
+let propertyPhotos = [];
+let parkingPhotos = [];
+
+async function propertyPhotoRequest(url, options = {}) {
+  if (!authToken) {
+    throw new Error("Your session has expired. Please sign in again.");
+  }
+
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${authToken}`,
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...options.headers
+    }
+  });
+
+  const result = await response.json();
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "The photo request failed.");
+  }
+
+  return result;
+}
+
+// Display photographs in the gallery
+function renderPhotoGallery(mediaType) {
+  const isParking = mediaType === "parking";
+
+  const photos = isParking ? parkingPhotos : propertyPhotos;
+
+  const gallery = document.getElementById(
+    isParking ? "parkingPhotoGallery" : "propertyPhotoGallery"
+  );
+
+  if (!gallery) return;
+
+  gallery.innerHTML = "";
+
+  photos.forEach((photo, index) => {
+    const card = document.createElement("div");
+    card.style.cssText =
+      "display:inline-flex;flex-direction:column;width:150px;margin:8px;padding:8px;background:#151515;border-radius:8px;vertical-align:top;";
+
+    const image = document.createElement("img");
+    image.src = photo.photo_url;
+    image.alt = isParking ? "Parking photograph" : "Property photograph";
+    image.style.cssText =
+      "width:100%;height:110px;object-fit:cover;border-radius:6px;";
+
+    const number = document.createElement("p");
+    number.textContent = isParking
+      ? `Parking photo ${index + 1}`
+      : index === 0
+        ? "COVER PHOTO"
+        : `Photo ${index + 1}`;
+    number.style.cssText = "font-size:12px;color:#d6ad55;";
+
+    const controls = document.createElement("div");
+    controls.style.cssText =
+      "display:flex;gap:5px;flex-wrap:wrap;";
+
+    const upButton = document.createElement("button");
+    upButton.type = "button";
+    upButton.textContent = "←";
+    upButton.disabled = index === 0;
+    upButton.title = "Move photo left";
+
+    const downButton = document.createElement("button");
+    downButton.type = "button";
+    downButton.textContent = "→";
+    downButton.disabled = index === photos.length - 1;
+    downButton.title = "Move photo right";
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.textContent = "DELETE";
+    deleteButton.style.color = "#e32636";
+
+    upButton.addEventListener("click", () => {
+      movePropertyPhoto(mediaType, index, -1);
+    });
+
+    downButton.addEventListener("click", () => {
+      movePropertyPhoto(mediaType, index, 1);
+    });
+
+    deleteButton.addEventListener("click", () => {
+      deletePropertyPhoto(photo.id, mediaType);
+    });
+
+    controls.append(upButton, downButton, deleteButton);
+    card.append(image, number, controls);
+    gallery.appendChild(card);
+  });
+}
+
+// Load existing photographs for a property
+async function loadPropertyPhotos(propertyId) {
+  const section = document.getElementById("propertyPhotoSection");
+
+  if (!section || !propertyId) return;
+
+  section.style.display = "block";
+
+  const mainStatus = document.getElementById("propertyPhotoStatus");
+  const parkingStatus = document.getElementById("parkingPhotoStatus");
+
+  mainStatus.textContent = "Loading photographs...";
+  parkingStatus.textContent = "";
+
+  try {
+    const result = await propertyPhotoRequest(
+      `/api/landlord/properties/${encodeURIComponent(propertyId)}/photos`
+    );
+
+    propertyPhotos = result.photos.filter(photo => photo.media_type === "image");
+    parkingPhotos = result.photos.filter(photo => photo.media_type === "parking");
+
+    renderPhotoGallery("image");
+    renderPhotoGallery("parking");
+
+    mainStatus.textContent =
+      `${propertyPhotos.length} of 20 main photographs uploaded.`;
+
+    parkingStatus.textContent =
+      `${parkingPhotos.length} of 5 parking photographs uploaded.`;
+
+  } catch (error) {
+    mainStatus.textContent = error.message;
+    mainStatus.style.color = "#e32636";
+  }
+}
+
+// Upload selected photographs
+async function uploadPropertyPhotos(files, mediaType) {
+  const propertyId = document.getElementById("propertyId").value;
+
+  if (!propertyId) {
+    throw new Error("Please save the property details first.");
+  }
+
+  const isParking = mediaType === "parking";
+  const currentCount = isParking ? parkingPhotos.length : propertyPhotos.length;
+  const maximum = isParking ? 5 : 20;
+
+  if (currentCount + files.length > maximum) {
+    throw new Error(`You can upload only ${maximum} ${isParking ? "parking" : "main property"} photographs.`);
+  }
+
+  for (const file of files) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      throw new Error("Only JPG, PNG and WebP photographs are accepted.");
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error("Each photograph must be 5 MB or smaller.");
+    }
+
+    const imageData = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error("Could not read the selected photograph."));
+
+      reader.readAsDataURL(file);
+    });
+
+    await propertyPhotoRequest(
+      `/api/landlord/properties/${encodeURIComponent(propertyId)}/photos`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          image: imageData,
+          contentType: file.type,
+          mediaType
+        })
+      }
+    );
+  }
+
+  await loadPropertyPhotos(propertyId);
+}
+
+// Delete an individual photograph
+async function deletePropertyPhoto(photoId, mediaType) {
+  if (!confirm("Are you sure you want to delete this photograph?")) return;
+
+  const propertyId = document.getElementById("propertyId").value;
+
+  try {
+    await propertyPhotoRequest(
+      `/api/landlord/properties/${encodeURIComponent(propertyId)}/photos/${encodeURIComponent(photoId)}`,
+      { method: "DELETE" }
+    );
+
+    await loadPropertyPhotos(propertyId);
+
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+// Move a photograph left or right
+async function movePropertyPhoto(mediaType, index, direction) {
+  const photos = mediaType === "parking" ? parkingPhotos : propertyPhotos;
+
+  const newIndex = index + direction;
+
+  if (newIndex < 0 || newIndex >= photos.length) return;
+
+  const movedPhoto = photos.splice(index, 1)[0];
+  photos.splice(newIndex, 0, movedPhoto);
+
+  const allPhotoIds = [
+    ...propertyPhotos,
+    ...parkingPhotos
+  ].map(photo => photo.id);
+
+  const propertyId = document.getElementById("propertyId").value;
+
+  try {
+    await propertyPhotoRequest(
+      `/api/landlord/properties/${encodeURIComponent(propertyId)}/photos/reorder`,
+      {
+        method: "PUT",
+        body: JSON.stringify({ photoIds: allPhotoIds })
+      }
+    );
+
+    renderPhotoGallery("image");
+    renderPhotoGallery("parking");
+
+  } catch (error) {
+    alert(error.message);
+    await loadPropertyPhotos(propertyId);
+  }
+}
+
+// Connect the two photograph upload fields
+document.getElementById("propertyPhotos").addEventListener("change", async event => {
+  const files = Array.from(event.target.files);
+  const status = document.getElementById("propertyPhotoStatus");
+
+  if (!files.length) return;
+
+  try {
+    status.textContent = "Uploading property photographs...";
+
+    await uploadPropertyPhotos(files, "image");
+
+    status.style.color = "#d6ad55";
+  } catch (error) {
+    status.textContent = error.message;
+    status.style.color = "#e32636";
+  }
+
+  event.target.value = "";
+});
+
+document.getElementById("parkingPhotos").addEventListener("change", async event => {
+  const files = Array.from(event.target.files);
+  const status = document.getElementById("parkingPhotoStatus");
+
+  if (!files.length) return;
+
+  try {
+    status.textContent = "Uploading parking photographs...";
+
+    await uploadPropertyPhotos(files, "parking");
+
+    status.style.color = "#d6ad55";
+  } catch (error) {
+    status.textContent = error.message;
+    status.style.color = "#e32636";
+  }
+
+  event.target.value = "";
+});
+
+// ==========================================
+// END PROPERTY PHOTO GALLERY
+// ==========================================
+
     function photoPlaceholder() {
       return '<span class="avatar-placeholder">♙</span>';
     }
