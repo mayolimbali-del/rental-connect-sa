@@ -748,22 +748,26 @@ propertyStatus:({
         event.preventDefault();
         const saveButton = document.getElementById("savePropertyBtn");
         const propertyId = document.getElementById("propertyId").value;
-        const propertyData = {
-          title:document.getElementById("propertyTitle").value.trim(),
-          description:document.getElementById("propertyDescription").value.trim(),
-          property_type:document.getElementById("propertyType").value,
-          rental_price:document.getElementById("propertyPrice").value,
-          deposit:document.getElementById("propertyDeposit").value || 0,
-          bedrooms:document.getElementById("propertyBedrooms").value || 0,
-          bathrooms:document.getElementById("propertyBathrooms").value || 0,
-          parking_spaces:document.getElementById("propertyParking").value || 0,
-          address:document.getElementById("propertyAddress").value.trim(),
-          suburb:document.getElementById("propertySuburb").value.trim(),
-          city:document.getElementById("propertyCity").value.trim(),
-          province:document.getElementById("propertyProvince").value,
-          postal_code:document.getElementById("propertyPostalCode").value.trim(),
-          status:document.getElementById("propertyStatus").value
-        };
+        
+const propertyData = {
+  title: document.getElementById("propertyTitle").value.trim(),
+  description: document.getElementById("propertyDescription").value.trim(),
+  property_type: document.getElementById("propertyType").value,
+  rental_price: document.getElementById("propertyPrice").value,
+  deposit: document.getElementById("propertyDeposit").value || 0,
+  bedrooms: document.getElementById("propertyBedrooms").value || 0,
+  bathrooms: document.getElementById("propertyBathrooms").value || 0,
+  parking_spaces: document.getElementById("propertyParking").value || 0,
+  parking_type: document.getElementById("propertyParkingType").value,
+  parking_description: document.getElementById("propertyParkingDescription").value.trim(),
+  address: document.getElementById("propertyAddress").value.trim(),
+  suburb: document.getElementById("propertySuburb").value.trim(),
+  city: document.getElementById("propertyCity").value.trim(),
+  province: document.getElementById("propertyProvince").value,
+  postal_code: document.getElementById("propertyPostalCode").value.trim(),
+  status: document.getElementById("propertyStatus").value
+};
+
         try {
           saveButton.disabled = true;
           saveButton.textContent = propertyId ? "UPDATING..." : "SAVING...";
