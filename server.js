@@ -766,6 +766,143 @@ app.get(
   }
 );
 
+ // Upload a property photograph
+app.post(
+  "/api/landlord/properties/:id/photos",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    let newObjectKey;
+
+    try {
+      const propertyId = req.params.id;
+      const mediaType = req.body.mediaType;
+
+      if (!isValidUuid(propertyId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid property ID."
+        });
+      }
+
+      if (!["image", "parking"].includes(mediaType)) {
+        return res.status(400).json({
+          success: false,
+          message: "Photo type must be image or parking."
+        });
+      }
+
+      // Confirm that this property belongs to the logged-in landlord
+      const propertyResult = await pool.query(
+        `SELECT id
+         FROM public.properties
+         WHERE id = $1 AND landlord_id = $2`,
+        [propertyId, req.landlord.user_id]
+      );
+
+      if (propertyResult.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Property not found or you do not have permission."
+        });
+      }
+
+      // Enforce separate photo limits
+      const countResult = await pool.query(
+        `SELECT COUNT(*)::int AS total
+         FROM public.property_media
+         WHERE property_id = $1 AND media_type = $2`,
+        [propertyId, mediaType]
+      );
+
+      const photoLimit = mediaType === "image" ? 20 : 5;
+
+      if (countResult.rows[0].total >= photoLimit) {
+        return res.status(400).json({
+          success: false,
+          message: `You can upload a maximum of ${photoLimit} ${mediaType === "image" ? "property" : "parking"} photos.`
+        });
+      }
+
+      const { buffer, contentType } = readImage(req.body);
+
+      const extensions = {
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp"
+      };
+
+      newObjectKey =
+        `property-photos/${propertyId}/${mediaType}/` +
+        `${crypto.randomUUID()}.${extensions[contentType]}`;
+
+      await getS3Client().send(
+        new PutObjectCommand({
+          Bucket: BUCKET,
+          Key: newObjectKey,
+          Body: buffer,
+          ContentType: contentType,
+          CacheControl: "private, max-age=300"
+        })
+      );
+
+      const orderResult = await pool.query(
+        `SELECT COALESCE(MAX(display_order), -1) + 1 AS next_order
+         FROM public.property_media
+         WHERE property_id = $1 AND media_type = $2`,
+        [propertyId, mediaType]
+      );
+
+      const mediaResult = await pool.query(
+        `INSERT INTO public.property_media (
+          property_id,
+          media_url,
+          media_type,
+          display_order
+        )
+        VALUES ($1, $2, $3, $4)
+        RETURNING *`,
+        [
+          propertyId,
+          newObjectKey,
+          mediaType,
+          orderResult.rows[0].next_order
+        ]
+      );
+
+      const photoUrl = await createPhotoUrl(newObjectKey);
+
+      return res.status(201).json({
+        success: true,
+        message: "Property photograph uploaded successfully.",
+        photo: {
+          ...mediaResult.rows[0],
+          photo_url: photoUrl
+        }
+      });
+
+    } catch (error) {
+      if (newObjectKey) {
+        try {
+          await getS3Client().send(
+            new DeleteObjectCommand({
+              Bucket: BUCKET,
+              Key: newObjectKey
+            })
+          );
+        } catch (cleanupError) {
+          console.error(
+            "Property photo cleanup failed:",
+            cleanupError.message
+          );
+        }
+      }
+
+      next(error);
+    }
+  }
+);
+
 
 // Create a property listing
 app.post(
