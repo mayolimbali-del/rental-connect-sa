@@ -725,13 +725,40 @@ function renderProperties(properties) {
 }
 
 
-    function resetPropertyForm() {
-      if (!propertyForm) return;
-      propertyForm.reset();
-      document.getElementById("propertyId").value = "";
-      document.getElementById("savePropertyBtn").textContent = "SAVE PROPERTY";
-      showPropertyFormMessage("");
-    }
+    
+function resetPropertyForm() {
+  if (!propertyForm) return;
+
+  propertyForm.reset();
+
+  document.getElementById("propertyId").value = "";
+  document.getElementById("savePropertyBtn").textContent = "SAVE PROPERTY";
+
+  // Hide and clear the photograph gallery
+  const photoSection = document.getElementById("propertyPhotoSection");
+  if (photoSection) photoSection.style.display = "none";
+
+  const photoInput = document.getElementById("propertyPhotos");
+  if (photoInput) photoInput.value = "";
+
+  const parkingInput = document.getElementById("parkingPhotos");
+  if (parkingInput) parkingInput.value = "";
+
+  const photoGallery = document.getElementById("propertyPhotoGallery");
+  if (photoGallery) photoGallery.innerHTML = "";
+
+  const parkingGallery = document.getElementById("parkingPhotoGallery");
+  if (parkingGallery) parkingGallery.innerHTML = "";
+
+  const photoStatus = document.getElementById("propertyPhotoStatus");
+  if (photoStatus) photoStatus.textContent = "";
+
+  const parkingStatus = document.getElementById("parkingPhotoStatus");
+  if (parkingStatus) parkingStatus.textContent = "";
+
+  showPropertyFormMessage("");
+}
+
 
    
 function editProperty(propertyId) {
