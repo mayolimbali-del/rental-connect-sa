@@ -825,9 +825,9 @@ RETURNING *`,
   property.city,
   property.province,
   property.status,
-  property.parking_type,
+    property.parking_type,
   property.parking_description
-]
+]);
 
 // Update a property belonging to the signed-in landlord
 app.put(
