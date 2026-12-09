@@ -822,6 +822,105 @@ app.get(
   }
 );
 
+ // Reorder property photographs
+app.put(
+  "/api/landlord/properties/:id/photos/reorder",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    const client = await pool.connect();
+
+    try {
+      const propertyId = req.params.id;
+      const photoIds = req.body.photoIds;
+
+      if (!isValidUuid(propertyId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid property ID."
+        });
+      }
+
+      if (
+        !Array.isArray(photoIds) ||
+        photoIds.length > 25 ||
+        photoIds.some(id => !isValidUuid(id)) ||
+        new Set(photoIds).size !== photoIds.length
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid photograph order."
+        });
+      }
+
+      await client.query("BEGIN");
+
+      const propertyResult = await client.query(
+        `SELECT id
+         FROM public.properties
+         WHERE id = $1 AND landlord_id = $2
+         FOR UPDATE`,
+        [propertyId, req.landlord.user_id]
+      );
+
+      if (propertyResult.rows.length === 0) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({
+          success: false,
+          message: "Property not found or you do not have permission."
+        });
+      }
+
+      const mediaResult = await client.query(
+        `SELECT id
+         FROM public.property_media
+         WHERE property_id = $1
+         AND media_type IN ('image', 'parking')`,
+        [propertyId]
+      );
+
+      const existingIds = mediaResult.rows
+        .map(photo => photo.id)
+        .sort();
+
+      const submittedIds = [...photoIds].sort();
+
+      if (
+        existingIds.length !== submittedIds.length ||
+        existingIds.some((id, index) => id !== submittedIds[index])
+      ) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({
+          success: false,
+          message: "The photograph list has changed. Refresh and try again."
+        });
+      }
+
+      for (let index = 0; index < photoIds.length; index++) {
+        await client.query(
+          `UPDATE public.property_media
+           SET display_order = $1
+           WHERE id = $2 AND property_id = $3`,
+          [index, photoIds[index], propertyId]
+        );
+      }
+
+      await client.query("COMMIT");
+
+      return res.json({
+        success: true,
+        message: "Photograph order updated successfully."
+      });
+
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      next(error);
+    } finally {
+      client.release();
+    }
+  }
+);
+
  // Delete a property photograph
 app.delete(
   "/api/landlord/properties/:id/photos/:photoId",
