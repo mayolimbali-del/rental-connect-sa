@@ -893,9 +893,10 @@ app.put(
   property.status,
   property.parking_type,
   property.parking_description,
-  req.params.id,
+    req.params.id,
   req.landlord.user_id
 ]
+);
 
 // Delete a property belonging to the signed-in landlord
 app.delete(
@@ -918,7 +919,7 @@ app.delete(
          RETURNING id`,
         [
           req.params.id,
-          req.landlord.landlord_profile_id
+          req.landlord.user_id
         ]
       );
 
