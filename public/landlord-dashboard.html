@@ -540,37 +540,22 @@
       propertyFormStatus.style.color = isError ? "#e32636" : "#d6ad55";
     }
 
-    function updatePropertyStats(properties) {
-      const total = properties.length;
-      const available = properties.filter(property => property.status === "available").length;
-      const occupied = properties.filter(property => property.status === "occupied").length;
-      document.getElementById("propertyTotal").textContent = total;
-      document.getElementById("propertyAvailable").textContent = available;
-      document.getElementById("propertyOccupied").textContent = occupied;
-    }
+    
+function updatePropertyStats(properties) {
+  const total = properties.length;
 
-    function renderProperties(properties) {
-      if (!propertiesList) return;
-      if (!properties.length) {
-        propertiesList.innerHTML = '<div class="property-card"><h3>No properties listed yet</h3><p>Add your first property to start managing your rentals.</p></div>';
-        return;
-      }
-      propertiesList.innerHTML = properties.map(property => `
-        <div class="property-card">
-          <h3>${escapeHTML(property.title)}</h3>
-          <p><strong>Type:</strong> ${escapeHTML(property.property_type)}</p>
-          <p><strong>Rental price:</strong> ${formatPropertyPrice(property.monthly_rent)} / month</p>
-          <p><strong>Location:</strong> ${escapeHTML([property.suburb, property.city, property.province].filter(Boolean).join(", "))}</p>
-          <p><strong>Bedrooms:</strong> ${escapeHTML(property.bedrooms)}</p>
-          <p><strong>Bathrooms:</strong> ${escapeHTML(property.bathrooms)}</p>
-          <p><strong>Status:</strong> ${escapeHTML(property.status)}</p>
-          <div class="property-card-actions">
-            <button type="button" data-action="edit" data-property-id="${escapeHTML(property.id)}">EDIT</button>
-            <button type="button" class="delete-property" data-action="delete" data-property-id="${escapeHTML(property.id)}">DELETE</button>
-          </div>
-        </div>
-      `).join("");
-    }
+  const available = properties.filter(property =>
+    String(property.status || property.listing_status || "").trim().toLowerCase() === "available"
+  ).length;
+
+  const occupied = properties.filter(property =>
+    String(property.status || property.listing_status || "").trim().toLowerCase() === "occupied"
+  ).length;
+
+  document.getElementById("propertyTotal").textContent = total;
+  document.getElementById("propertyAvailable").textContent = available;
+  document.getElementById("propertyOccupied").textContent = occupied;
+}
 
     async function loadProperties() {
       if (!propertiesList) return;
