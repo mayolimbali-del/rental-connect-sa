@@ -1024,6 +1024,182 @@ function updatePropertyStats(properties) {
     formatPropertyPrice(monthlyIncome);
 }
 
+async function previewProperty(propertyId) {
+  const property = landlordProperties.find(
+    item => String(item.id) === String(propertyId)
+  );
+
+  if (!property) {
+    alert("Property not found. Please refresh your property list.");
+    return;
+  }
+
+  let photos = [];
+
+  try {
+    const result = await propertyPhotoRequest(
+      `/api/landlord/properties/${encodeURIComponent(propertyId)}/photos`
+    );
+    photos = result.photos || [];
+  } catch (error) {
+    alert("Could not load property photographs: " + error.message);
+    return;
+  }
+
+  const mainPhotos = photos.filter(photo => photo.media_type === "image");
+  const parkingPhotos = photos.filter(photo => photo.media_type === "parking");
+  const allPhotos = [...mainPhotos, ...parkingPhotos];
+
+  const safe = value => escapeHTML(String(value ?? "Not specified"));
+
+  const overlay = document.createElement("div");
+  overlay.style.cssText = `
+    position:fixed;inset:0;z-index:99999;
+    background:#080808;color:#fff;overflow-y:auto;padding:20px;
+  `;
+
+  overlay.innerHTML = `
+    <div style="max-width:1100px;margin:auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <h2 style="color:#d6ad55;">PROPERTY PREVIEW</h2>
+        <button id="closeTenantPreview" type="button"
+          style="padding:12px 20px;background:#d6ad55;color:#080808;border:0;border-radius:6px;font-weight:bold;">
+          CLOSE PREVIEW
+        </button>
+      </div>
+
+      <p style="color:#aaa;">Private preview – only you can see this unpublished listing.</p>
+
+      <div style="background:#151515;padding:20px;border-radius:10px;margin-top:20px;">
+        <h1 style="color:#d6ad55;">${safe(property.title)}</h1>
+        <h2>${safe(formatPropertyPrice(property.rental_price))} / month</h2>
+        <p>${safe([property.suburb, property.city, property.province].filter(Boolean).join(", "))}</p>
+
+        <hr>
+
+        <h3>PROPERTY PHOTOGRAPHS</h3>
+        <div id="tenantPreviewGallery"
+          style="display:flex;flex-wrap:wrap;gap:12px;"></div>
+
+        <h3 style="margin-top:25px;">PROPERTY DETAILS</h3>
+        <p><strong>Property type:</strong> ${safe(property.property_type)}</p>
+        <p><strong>Description:</strong> ${safe(property.description)}</p>
+        <p><strong>Bedrooms:</strong> ${safe(property.bedrooms)}</p>
+        <p><strong>Bathrooms:</strong> ${safe(property.bathrooms)}</p>
+        <p><strong>Parking spaces:</strong> ${safe(property.parking_spaces ?? 0)}</p>
+        <p><strong>Parking type:</strong> ${safe(property.parking_type)}</p>
+        <p><strong>Parking description:</strong> ${safe(property.parking_description)}</p>
+        <p><strong>Deposit:</strong> ${safe(property.deposit)}</p>
+        <p><strong>Furnished:</strong> ${safe(property.furnished)}</p>
+        <p><strong>Pets allowed:</strong> ${safe(property.pets_allowed)}</p>
+        <p><strong>Available from:</strong> ${safe(property.available_from)}</p>
+        <p><strong>Listing status:</strong> ${safe(property.status)}</p>
+
+        <div id="tenantPreviewParking"></div>
+      </div>
+    </div>
+
+    <div id="tenantPhotoViewer" style="
+      display:none;position:fixed;inset:0;z-index:100000;
+      background:rgba(0,0,0,.97);align-items:center;
+      justify-content:center;padding:15px;">
+      <button id="tenantViewerClose" type="button"
+        style="position:absolute;top:20px;right:20px;padding:12px;">
+        CLOSE ✕
+      </button>
+      <button id="tenantViewerPrevious" type="button"
+        style="position:absolute;left:15px;padding:15px;font-size:24px;">❮</button>
+      <img id="tenantViewerImage" alt="Enlarged property photograph"
+        style="max-width:85%;max-height:80%;object-fit:contain;">
+      <button id="tenantViewerNext" type="button"
+        style="position:absolute;right:15px;padding:15px;font-size:24px;">❯</button>
+      <p id="tenantViewerCount"
+        style="position:absolute;bottom:15px;color:white;"></p>
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  const gallery = overlay.querySelector("#tenantPreviewGallery");
+  const parkingSection = overlay.querySelector("#tenantPreviewParking");
+
+  let currentPhotoIndex = 0;
+
+  function showViewerPhoto() {
+    if (!allPhotos.length) return;
+
+    const photo = allPhotos[currentPhotoIndex];
+
+    overlay.querySelector("#tenantViewerImage").src = photo.photo_url;
+    overlay.querySelector("#tenantViewerCount").textContent =
+      `${currentPhotoIndex + 1} of ${allPhotos.length}`;
+
+    overlay.querySelector("#tenantViewerPrevious").style.display =
+      allPhotos.length > 1 ? "block" : "none";
+
+    overlay.querySelector("#tenantViewerNext").style.display =
+      allPhotos.length > 1 ? "block" : "none";
+  }
+
+  function openPhotoViewer(index) {
+    if (!allPhotos.length) return;
+
+    currentPhotoIndex = index;
+    showViewerPhoto();
+
+    overlay.querySelector("#tenantPhotoViewer").style.display = "flex";
+  }
+
+  mainPhotos.forEach((photo, index) => {
+    const image = document.createElement("img");
+    image.src = photo.photo_url;
+    image.alt = "Property photograph";
+    image.style.cssText =
+      "width:180px;height:135px;object-fit:cover;border-radius:8px;cursor:pointer;";
+    image.addEventListener("click", () => openPhotoViewer(index));
+    gallery.appendChild(image);
+  });
+
+  if (!mainPhotos.length) {
+    gallery.textContent = "No main property photographs uploaded yet.";
+  }
+
+  if (parkingPhotos.length) {
+    parkingSection.innerHTML = "<h3>PARKING PHOTOGRAPHS</h3>";
+
+    parkingPhotos.forEach((photo, index) => {
+      const image = document.createElement("img");
+      image.src = photo.photo_url;
+      image.alt = "Parking photograph";
+      image.style.cssText =
+        "width:180px;height:135px;object-fit:cover;border-radius:8px;cursor:pointer;margin:5px;";
+      image.addEventListener("click", () =>
+        openPhotoViewer(mainPhotos.length + index)
+      );
+      parkingSection.appendChild(image);
+    });
+  }
+
+  overlay.querySelector("#tenantViewerPrevious").addEventListener("click", () => {
+    currentPhotoIndex =
+      (currentPhotoIndex - 1 + allPhotos.length) % allPhotos.length;
+    showViewerPhoto();
+  });
+
+  overlay.querySelector("#tenantViewerNext").addEventListener("click", () => {
+    currentPhotoIndex = (currentPhotoIndex + 1) % allPhotos.length;
+    showViewerPhoto();
+  });
+
+  overlay.querySelector("#tenantViewerClose").addEventListener("click", () => {
+    overlay.querySelector("#tenantPhotoViewer").style.display = "none";
+  });
+
+  overlay.querySelector("#closeTenantPreview").addEventListener("click", () => {
+    overlay.remove();
+  });
+}
+
     async function loadProperties() {
       if (!propertiesList) return;
       propertiesList.innerHTML = "<p>Loading your properties...</p>";
@@ -1194,12 +1370,19 @@ function editProperty(propertyId) {
 
     if (propertiesList) {
       propertiesList.addEventListener("click", event => {
-        const button = event.target.closest("button[data-action]");
-        if (!button) return;
-        const propertyId = button.dataset.propertyId;
-        if (button.dataset.action === "edit") editProperty(propertyId);
-        else if (button.dataset.action === "delete") deleteProperty(propertyId);
-      });
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+
+  const propertyId = button.dataset.propertyId;
+
+  if (button.dataset.action === "preview") {
+    previewProperty(propertyId);
+  } else if (button.dataset.action === "edit") {
+    editProperty(propertyId);
+  } else if (button.dataset.action === "delete") {
+    deleteProperty(propertyId);
+  }
+});
     }
 
  
