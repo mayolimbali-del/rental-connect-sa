@@ -551,7 +551,10 @@ function updatePropertyStats(properties) {
   const occupied = properties.filter(property =>
     String(property.status || property.listing_status || "").trim().toLowerCase() === "occupied"
   ).length;
-
+console.log("PROPERTY STATUS CHECK:", properties.map(property => ({
+  status: property.status,
+  listing_status: property.listing_status
+})), "Available count:", available);
   document.getElementById("propertyTotal").textContent = total;
   document.getElementById("propertyAvailable").textContent = available;
   document.getElementById("propertyOccupied").textContent = occupied;
