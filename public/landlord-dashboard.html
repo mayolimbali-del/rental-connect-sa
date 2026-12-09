@@ -1019,7 +1019,8 @@ function resetPropertyForm() {
   if (!propertyForm) return;
 
   propertyForm.reset();
-
+propertyPhotos = [];
+parkingPhotos = [];
   document.getElementById("propertyId").value = "";
   document.getElementById("savePropertyBtn").textContent = "SAVE PROPERTY";
 
@@ -1050,8 +1051,11 @@ function resetPropertyForm() {
 
 
    
+
 function editProperty(propertyId) {
-  const property = landlordProperties.find(item => String(item.id) === String(propertyId));
+  const property = landlordProperties.find(
+    item => String(item.id) === String(propertyId)
+  );
 
   if (!property) {
     showPropertyMessage("Property not found. Please refresh your list.", true);
@@ -1091,7 +1095,10 @@ function editProperty(propertyId) {
   document.getElementById("savePropertyBtn").textContent = "UPDATE PROPERTY";
   showPropertyFormMessage("You are editing this property.");
   showPage("add-property");
+
+  loadPropertyPhotos(property.id);
 }
+
 
     async function deleteProperty(propertyId) {
       const property = landlordProperties.find(item => String(item.id) === String(propertyId));
@@ -1116,51 +1123,82 @@ function editProperty(propertyId) {
       });
     }
 
-    if (propertyForm) {
-      propertyForm.addEventListener("submit", async event => {
-        event.preventDefault();
-        const saveButton = document.getElementById("savePropertyBtn");
-        const propertyId = document.getElementById("propertyId").value;
-        
-const propertyData = {
-  title: document.getElementById("propertyTitle").value.trim(),
-  description: document.getElementById("propertyDescription").value.trim(),
-  property_type: document.getElementById("propertyType").value,
-  rental_price: document.getElementById("propertyPrice").value,
-  deposit: document.getElementById("propertyDeposit").value || 0,
-  bedrooms: document.getElementById("propertyBedrooms").value || 0,
-  bathrooms: document.getElementById("propertyBathrooms").value || 0,
-  parking_spaces: document.getElementById("propertyParking").value || 0,
-  parking_type: document.getElementById("propertyParkingType").value,
-  parking_description: document.getElementById("propertyParkingDescription").value.trim(),
-  address: document.getElementById("propertyAddress").value.trim(),
-  suburb: document.getElementById("propertySuburb").value.trim(),
-  city: document.getElementById("propertyCity").value.trim(),
-  province: document.getElementById("propertyProvince").value,
-  postal_code: document.getElementById("propertyPostalCode").value.trim(),
-  status: document.getElementById("propertyStatus").value
-};
+ 
+if (propertyForm) {
+  propertyForm.addEventListener("submit", async event => {
+    event.preventDefault();
 
-        try {
-          saveButton.disabled = true;
-          saveButton.textContent = propertyId ? "UPDATING..." : "SAVING...";
-          showPropertyFormMessage("Saving your property. Please wait...");
-          const result = await propertyAPI(
-            propertyId ? `/api/landlord/properties/${encodeURIComponent(propertyId)}` : "/api/landlord/properties",
-            { method:propertyId ? "PUT" : "POST", body:JSON.stringify(propertyData) }
-          );
-          resetPropertyForm();
-          showPropertyFormMessage(result.message || "Property saved successfully.");
-          await loadProperties();
-          showPage("properties");
-        } catch (error) {
-          showPropertyFormMessage(error.message, true);
-        } finally {
-          saveButton.disabled = false;
-          saveButton.textContent = document.getElementById("propertyId").value ? "UPDATE PROPERTY" : "SAVE PROPERTY";
+    const saveButton = document.getElementById("savePropertyBtn");
+    const propertyId = document.getElementById("propertyId").value;
+
+    const propertyData = {
+      title: document.getElementById("propertyTitle").value.trim(),
+      description: document.getElementById("propertyDescription").value.trim(),
+      property_type: document.getElementById("propertyType").value,
+      rental_price: document.getElementById("propertyPrice").value,
+      deposit: document.getElementById("propertyDeposit").value || 0,
+      bedrooms: document.getElementById("propertyBedrooms").value || 0,
+      bathrooms: document.getElementById("propertyBathrooms").value || 0,
+      parking_spaces: document.getElementById("propertyParking").value || 0,
+      parking_type: document.getElementById("propertyParkingType").value,
+      parking_description: document.getElementById("propertyParkingDescription").value.trim(),
+      address: document.getElementById("propertyAddress").value.trim(),
+      suburb: document.getElementById("propertySuburb").value.trim(),
+      city: document.getElementById("propertyCity").value.trim(),
+      province: document.getElementById("propertyProvince").value,
+      postal_code: document.getElementById("propertyPostalCode").value.trim(),
+      status: document.getElementById("propertyStatus").value
+    };
+
+    try {
+      saveButton.disabled = true;
+      saveButton.textContent = propertyId ? "UPDATING..." : "SAVING...";
+
+      showPropertyFormMessage("Saving your property. Please wait...");
+
+      const result = await propertyAPI(
+        propertyId
+          ? `/api/landlord/properties/${encodeURIComponent(propertyId)}`
+          : "/api/landlord/properties",
+        {
+          method: propertyId ? "PUT" : "POST",
+          body: JSON.stringify(propertyData)
         }
-      });
+      );
+
+      const savedPropertyId = result.property?.id || propertyId;
+
+      if (!savedPropertyId) {
+        throw new Error("Property saved, but its ID could not be confirmed. Please refresh your property list.");
+      }
+
+      document.getElementById("propertyId").value = savedPropertyId;
+      saveButton.textContent = "UPDATE PROPERTY";
+
+      await loadProperties();
+
+      showPage("add-property");
+
+      showPropertyFormMessage(
+        result.message || "Property saved successfully. You can now upload photographs."
+      );
+
+      await loadPropertyPhotos(savedPropertyId);
+
+    } catch (error) {
+      showPropertyFormMessage(error.message, true);
+
+    } finally {
+      saveButton.disabled = false;
+      saveButton.textContent =
+        document.getElementById("propertyId").value
+          ? "UPDATE PROPERTY"
+          : "SAVE PROPERTY";
     }
+  });
+}
+
+    
 
     document.getElementById("addPropertyFromList").addEventListener("click", () => {
       resetPropertyForm();
