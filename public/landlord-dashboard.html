@@ -485,7 +485,14 @@ function renderPhotoGallery(mediaType) {
     downButton.textContent = "→";
     downButton.disabled = index === photos.length - 1;
     downButton.title = "Move photo right";
+const replaceButton = document.createElement("button");
+replaceButton.type = "button";
+replaceButton.textContent = "REPLACE";
+replaceButton.title = "Replace this photograph";
 
+replaceButton.addEventListener("click", () => {
+  replacePropertyPhoto(photo.id, mediaType);
+});
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
     deleteButton.textContent = "DELETE";
@@ -503,7 +510,7 @@ function renderPhotoGallery(mediaType) {
       deletePropertyPhoto(photo.id, mediaType);
     });
 
-    controls.append(upButton, downButton, deleteButton);
+   controls.append(upButton, downButton, replaceButton, deleteButton);
     card.append(image, number, controls);
     gallery.appendChild(card);
   });
