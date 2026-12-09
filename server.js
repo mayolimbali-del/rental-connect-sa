@@ -766,6 +766,7 @@ app.get(
   }
 );
 
+
 // Create a property listing
 app.post(
   "/api/landlord/properties",
@@ -785,49 +786,61 @@ app.post(
 
     try {
       const result = await pool.query(
-        
-`INSERT INTO public.properties (
-  landlord_id,
-  title,
-  description,
-  property_type,
-  monthly_rent,
-  deposit,
-  bedrooms,
-  bathrooms,
-  parking_spaces,
-  street_address,
-  suburb,
-  city,
-  province,
-  listing_status,
-  parking_type,
-  parking_description
-)
-VALUES (
-  $1, $2, $3, $4, $5, $6, $7,
-  $8, $9, $10, $11, $12, $13, $14,
-  $15, $16
-)
-RETURNING *`,
-[
-  req.landlord.user_id,
-  property.title,
-  property.description,
-  property.property_type,
-  property.rental_price,
-  property.deposit,
-  property.bedrooms,
-  property.bathrooms,
-  property.parking_spaces,
-  property.address,
-  property.suburb,
-  property.city,
-  property.province,
-  property.status,
-    property.parking_type,
-  property.parking_description
-]);
+        `INSERT INTO public.properties (
+          landlord_id,
+          title,
+          description,
+          property_type,
+          monthly_rent,
+          deposit,
+          bedrooms,
+          bathrooms,
+          parking_spaces,
+          street_address,
+          suburb,
+          city,
+          province,
+          listing_status,
+          parking_type,
+          parking_description
+        )
+        VALUES (
+          $1, $2, $3, $4, $5, $6, $7, $8,
+          $9, $10, $11, $12, $13, $14, $15, $16
+        )
+        RETURNING *`,
+        [
+          req.landlord.user_id,
+          property.title,
+          property.description,
+          property.property_type,
+          property.rental_price,
+          property.deposit,
+          property.bedrooms,
+          property.bathrooms,
+          property.parking_spaces,
+          property.address,
+          property.suburb,
+          property.city,
+          property.province,
+          property.status,
+          property.parking_type,
+          property.parking_description
+        ]
+      );
+
+      return res.status(201).json({
+        success: true,
+        message: "Your property listing has been created successfully.",
+        property: result.rows[0]
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 
 // Update a property belonging to the signed-in landlord
 app.put(
@@ -855,48 +868,67 @@ app.put(
 
     try {
       const result = await pool.query(
-       
-`UPDATE public.properties
- SET
-   title = $1,
-   description = $2,
-   property_type = $3,
-   monthly_rent = $4,
-   deposit = $5,
-   bedrooms = $6,
-   bathrooms = $7,
-   parking_spaces = $8,
-   street_address = $9,
-   suburb = $10,
-   city = $11,
-   province = $12,
-   listing_status = $13,
-   parking_type = $14,
-   parking_description = $15,
-   updated_at = NOW()
- WHERE id = $16
-   AND landlord_id = $17
- RETURNING *`,
-[
-  property.title,
-  property.description,
-  property.property_type,
-  property.rental_price,
-  property.deposit,
-  property.bedrooms,
-  property.bathrooms,
-  property.parking_spaces,
-  property.address,
-  property.suburb,
-  property.city,
-  property.province,
-  property.status,
-  property.parking_type,
-  property.parking_description,
-   
-  req.landlord.user_id
-]
+        `UPDATE public.properties
+         SET
+           title = $1,
+           description = $2,
+           property_type = $3,
+           monthly_rent = $4,
+           deposit = $5,
+           bedrooms = $6,
+           bathrooms = $7,
+           parking_spaces = $8,
+           street_address = $9,
+           suburb = $10,
+           city = $11,
+           province = $12,
+           listing_status = $13,
+           parking_type = $14,
+           parking_description = $15,
+           updated_at = NOW()
+         WHERE id = $16
+           AND landlord_id = $17
+         RETURNING *`,
+        [
+          property.title,
+          property.description,
+          property.property_type,
+          property.rental_price,
+          property.deposit,
+          property.bedrooms,
+          property.bathrooms,
+          property.parking_spaces,
+          property.address,
+          property.suburb,
+          property.city,
+          property.province,
+          property.status,
+          property.parking_type,
+          property.parking_description,
+          req.params.id,
+          req.landlord.user_id
+        ]
+      );
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Property not found or you do not have permission to update it."
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: "Your property listing has been updated successfully.",
+        property: result.rows[0]
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
 );
+
 
 // Delete a property belonging to the signed-in landlord
 app.delete(
