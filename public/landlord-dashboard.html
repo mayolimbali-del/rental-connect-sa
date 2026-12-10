@@ -461,6 +461,68 @@
     const propertiesList = document.getElementById("propertiesList");
     const propertyMessage = document.getElementById("propertyMessage");
     const propertyFormStatus = document.getElementById("propertyFormStatus");
+    // ACCOMMODATION PRICING: allow only one pricing method
+const monthlyPriceInput = document.getElementById("propertyPrice");
+const weeklyPriceInput = document.getElementById("propertyWeeklyPrice");
+const nightlyPriceInput = document.getElementById("propertyNightlyPrice");
+
+const pricingInputs = [
+  monthlyPriceInput,
+  weeklyPriceInput,
+  nightlyPriceInput
+];
+
+function updatePricingSelection(selectedInput) {
+  pricingInputs.forEach(input => {
+    if (!input) return;
+
+    if (input !== selectedInput) {
+      input.value = "";
+      input.disabled = selectedInput.value.trim() !== "";
+    } else {
+      input.disabled = false;
+    }
+  });
+}
+
+pricingInputs.forEach(input => {
+  if (!input) return;
+
+  input.addEventListener("input", () => {
+    updatePricingSelection(input);
+  });
+});
+
+function updatePricingSelection(selectedInput, clearOtherPrices = true) {
+  const hasSelection =
+    selectedInput && selectedInput.value.trim() !== "";
+
+  pricingInputs.forEach(input => {
+    if (!input) return;
+
+    if (hasSelection && input !== selectedInput) {
+      if (clearOtherPrices) {
+        input.value = "";
+      }
+
+      input.disabled = true;
+    } else {
+      input.disabled = false;
+    }
+  });
+}
+
+pricingInputs.forEach(input => {
+  if (!input) return;
+
+  input.addEventListener("input", () => {
+    if (input.value.trim() === "") {
+      updatePricingSelection(null);
+    } else {
+      updatePricingSelection(input);
+    }
+  });
+});
 
 // ==========================================
 // RENTAL CONNECT SA - PROPERTY PHOTO GALLERY
@@ -1774,7 +1836,7 @@ function resetPropertyForm() {
   if (!propertyForm) return;
 
   propertyForm.reset();
-
+updatePricingSelection(null);
   propertyPhotos = [];
   parkingPhotos = [];
 
@@ -1825,6 +1887,15 @@ function resetPropertyForm() {
 
 document.getElementById("propertyWeeklyPrice").value =
   property.weekly_rate ?? "";
+  const selectedPriceInput = pricingInputs.find(
+  input => input && input.value.trim() !== ""
+);
+
+if (selectedPriceInput) {
+  updatePricingSelection(selectedPriceInput, false);
+} else {
+  updatePricingSelection(null);
+}    
   document.getElementById("propertyDeposit").value = property.deposit ?? "";
   document.getElementById("propertyBedrooms").value = property.bedrooms ?? 0;
   document.getElementById("propertyBathrooms").value = property.bathrooms ?? 0;
