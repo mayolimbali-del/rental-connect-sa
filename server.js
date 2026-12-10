@@ -291,6 +291,7 @@ function readImage(body) {
 
 // Validate and prepare property details
 
+
 function prepareProperty(body) {
   const text = (value, maxLength) => {
     if (typeof value !== "string") return "";
@@ -310,7 +311,9 @@ function prepareProperty(body) {
   const description = text(body.description, 20000);
   const propertyType = text(body.property_type, 50);
 
-  const rentalPrice = number(body.rental_price, NaN);
+  const rentalPrice = number(body.rental_price, null);
+  const nightlyRate = number(body.nightly_rate, null);
+  const weeklyRate = number(body.weekly_rate, null);
   const deposit = number(body.deposit, 0);
 
   const bedrooms = number(body.bedrooms, 0);
@@ -337,6 +340,20 @@ function prepareProperty(body) {
     body.longitude === null
       ? null
       : number(body.longitude, NaN);
+
+  const accommodationTypes = [
+    "Guesthouses and B&Bs",
+    "Hotels",
+    "Lodges and safari accommodation",
+    "Farm stays",
+    "Resorts",
+    "Country houses",
+    "Houseboats"
+  ];
+
+  const isAccommodation = accommodationTypes
+    .map(type => type.toLowerCase())
+    .includes(propertyType.toLowerCase());
 
   const statusMap = {
     available: "published",
@@ -368,8 +385,35 @@ function prepareProperty(body) {
     return { error: "Please select a property type." };
   }
 
-  if (!Number.isFinite(rentalPrice) || rentalPrice <= 0) {
-    return { error: "Please enter a valid rental price greater than zero." };
+  if (
+    (rentalPrice !== null &&
+      (!Number.isFinite(rentalPrice) || rentalPrice <= 0)) ||
+    (nightlyRate !== null &&
+      (!Number.isFinite(nightlyRate) || nightlyRate <= 0)) ||
+    (weeklyRate !== null &&
+      (!Number.isFinite(weeklyRate) || weeklyRate <= 0))
+  ) {
+    return { error: "Please enter valid prices greater than zero." };
+  }
+
+  if (isAccommodation) {
+    if (
+      rentalPrice === null &&
+      nightlyRate === null &&
+      weeklyRate === null
+    ) {
+      return {
+        error: "Please enter at least one price: nightly, weekly or monthly."
+      };
+    }
+  } else if (
+    rentalPrice === null ||
+    !Number.isFinite(rentalPrice) ||
+    rentalPrice <= 0
+  ) {
+    return {
+      error: "Please enter a valid monthly rental price greater than zero."
+    };
   }
 
   if (!Number.isFinite(deposit) || deposit < 0) {
@@ -422,6 +466,8 @@ function prepareProperty(body) {
       description: description || null,
       property_type: propertyType,
       rental_price: rentalPrice,
+      nightly_rate: nightlyRate,
+      weekly_rate: weeklyRate,
       deposit,
       bedrooms,
       bathrooms,
@@ -439,6 +485,7 @@ function prepareProperty(body) {
     }
   };
 }
+
 
 // Validate a property ID before using it in a database query
 function isValidUuid(value) {
@@ -1334,6 +1381,7 @@ app.post(
 
 
 // Create a property listing
+
 app.post(
   "/api/landlord/properties",
   requireAuth,
@@ -1358,6 +1406,8 @@ app.post(
           description,
           property_type,
           monthly_rent,
+          nightly_rate,
+          weekly_rate,
           deposit,
           bedrooms,
           bathrooms,
@@ -1371,8 +1421,8 @@ app.post(
           parking_description
         )
         VALUES (
-          $1, $2, $3, $4, $5, $6, $7, $8,
-          $9, $10, $11, $12, $13, $14, $15, $16
+          $1, $2, $3, $4, $5, $6, $7, $8, $9,
+          $10, $11, $12, $13, $14, $15, $16, $17, $18
         )
         RETURNING *`,
         [
@@ -1381,6 +1431,8 @@ app.post(
           property.description,
           property.property_type,
           property.rental_price,
+          property.nightly_rate,
+          property.weekly_rate,
           property.deposit,
           property.bedrooms,
           property.bathrooms,
@@ -1409,6 +1461,7 @@ app.post(
 
 
 // Update a property belonging to the signed-in landlord
+
 app.put(
   "/api/landlord/properties/:id",
   requireAuth,
@@ -1440,26 +1493,30 @@ app.put(
            description = $2,
            property_type = $3,
            monthly_rent = $4,
-           deposit = $5,
-           bedrooms = $6,
-           bathrooms = $7,
-           parking_spaces = $8,
-           street_address = $9,
-           suburb = $10,
-           city = $11,
-           province = $12,
-           listing_status = $13,
-           parking_type = $14,
-           parking_description = $15,
+           nightly_rate = $5,
+           weekly_rate = $6,
+           deposit = $7,
+           bedrooms = $8,
+           bathrooms = $9,
+           parking_spaces = $10,
+           street_address = $11,
+           suburb = $12,
+           city = $13,
+           province = $14,
+           listing_status = $15,
+           parking_type = $16,
+           parking_description = $17,
            updated_at = NOW()
-         WHERE id = $16
-           AND landlord_id = $17
+         WHERE id = $18
+           AND landlord_id = $19
          RETURNING *`,
         [
           property.title,
           property.description,
           property.property_type,
           property.rental_price,
+          property.nightly_rate,
+          property.weekly_rate,
           property.deposit,
           property.bedrooms,
           property.bathrooms,
@@ -1494,6 +1551,7 @@ app.put(
     }
   }
 );
+
 
 
 // Delete a property belonging to the signed-in landlord
