@@ -1994,6 +1994,12 @@ if (propertyForm) {
       nightly_rate: document.getElementById("propertyNightlyPrice").value,
 weekly_rate: document.getElementById("propertyWeeklyPrice").value,
       deposit: document.getElementById("propertyDeposit").value || 0,
+      meal_options: [
+  ...(document.getElementById("mealBreakfast").checked ? ["Breakfast"] : []),
+  ...(document.getElementById("mealLunch").checked ? ["Lunch"] : []),
+  ...(document.getElementById("mealDinner").checked ? ["Dinner"] : []),
+  ...(document.getElementById("mealSelfCatering").checked ? ["Self-catering"] : [])
+],
       bedrooms: document.getElementById("propertyBedrooms").value || 0,
       bathrooms: document.getElementById("propertyBathrooms").value || 0,
       parking_spaces: document.getElementById("propertyParking").value || 0,
