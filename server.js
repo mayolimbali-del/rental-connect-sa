@@ -319,7 +319,7 @@ function prepareProperty(body) {
   const bedrooms = number(body.bedrooms, 0);
   const bathrooms = number(body.bathrooms, 0);
   const parkingSpaces = number(body.parking_spaces, 0);
-
+const maxGuests = number(body.max_guests, null);
   const parkingType = text(body.parking_type, 100);
   const parkingDescription = text(body.parking_description, 2000);
 const allowedMealOptions = [
@@ -479,7 +479,8 @@ const mealOptions = Array.isArray(body.meal_options)
       title,
       description: description || null,
       property_type: propertyType,
-      rental_price: rentalPrice,
+max_guests: maxGuests,
+rental_price: rentalPrice,
 nightly_rate: nightlyRate,
 weekly_rate: weeklyRate,
 meal_options: mealOptions,
@@ -1433,11 +1434,12 @@ app.post(
           province,
           listing_status,
           parking_type,
-          parking_description
+          parking_description,
+          max_guests
         )
         VALUES (
           $1, $2, $3, $4, $5, $6, $7, $8, $9,
-          $10, $11, $12, $13, $14, $15, $16, $17, $18
+          $10, $11, $12, $13, $14, $15, $16, $17, $18, $19
         )
         RETURNING *`,
         [
@@ -1458,7 +1460,8 @@ app.post(
           property.province,
           property.status,
           property.parking_type,
-          property.parking_description
+          property.parking_description,
+          property.max_guests
         ]
       );
 
@@ -1522,9 +1525,10 @@ app.put(
            parking_type = $16,
            parking_description = $17,
            meal_options = $18,
-           updated_at = NOW()
-         WHERE id = $19
-           AND landlord_id = $20
+max_guests = $19,
+updated_at = NOW()
+         WHERE id = $20
+  AND landlord_id = $21
          RETURNING *`,
         [
           property.title,
@@ -1544,9 +1548,10 @@ app.put(
           property.status,
           property.parking_type,
           property.parking_description,
-          JSON.stringify(property.meal_options),
-          req.params.id,
-          req.landlord.user_id
+         JSON.stringify(property.meal_options),
+property.max_guests,
+req.params.id,
+req.landlord.user_id
         ]
       );
 
