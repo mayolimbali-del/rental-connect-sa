@@ -491,6 +491,64 @@ app.get(
   }
 );
 
+// Get the signed-in landlord's dashboard summary
+app.get(
+  "/api/landlord/dashboard-summary",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    try {
+      const result = await pool.query(
+        `SELECT
+           COUNT(p.id)::int AS total_properties,
+
+           COUNT(p.id) FILTER (
+             WHERE LOWER(COALESCE(p.listing_status, '')) = 'published'
+           )::int AS available_properties,
+
+           COUNT(p.id) FILTER (
+             WHERE LOWER(COALESCE(p.listing_status, '')) = 'rented'
+           )::int AS occupied_properties,
+
+           COALESCE(
+             SUM(p.monthly_rent) FILTER (
+               WHERE LOWER(COALESCE(p.listing_status, '')) = 'rented'
+             ),
+             0
+           ) AS monthly_rental_income,
+
+           (
+             SELECT COUNT(*)::int
+             FROM public.enquiries e
+             JOIN public.properties ep ON ep.id = e.property_id
+             WHERE ep.landlord_id = $1
+               AND LOWER(COALESCE(e.status, '')) = 'new'
+           ) AS new_enquiries,
+
+           (
+             SELECT COUNT(*)::int
+             FROM public.viewing_requests v
+             JOIN public.properties vp ON vp.id = v.property_id
+             WHERE vp.landlord_id = $1
+               AND LOWER(COALESCE(v.status, '')) = 'pending'
+           ) AS pending_viewing_requests
+
+         FROM public.properties p
+         WHERE p.landlord_id = $1`,
+        [req.landlord.user_id]
+      );
+
+      res.json({
+        success: true,
+        summary: result.rows[0]
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 // Update the signed-in landlord's editable profile details
 app.put(
   "/api/landlord/profile",
