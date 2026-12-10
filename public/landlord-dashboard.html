@@ -1993,6 +1993,41 @@ await loadDashboardSummary();
   document.getElementById("mobileOverlay").classList.remove("show");
   window.scrollTo({top:0,behavior:"smooth"});
 }
+ 
+// CONNECT LANDLORD DASHBOARD NAVIGATION
+
+document.querySelectorAll(".nav-item[data-page]").forEach(button => {
+  button.addEventListener("click", () => {
+    showPage(button.dataset.page);
+  });
+});
+
+// CONNECT DASHBOARD QUICK ACTIONS
+
+document.querySelectorAll(".action-card[data-go]").forEach(button => {
+  button.addEventListener("click", () => {
+    showPage(button.dataset.go);
+  });
+});
+
+// CONNECT PROFILE PHOTO SHORTCUT
+
+document.getElementById("topProfilePhoto").addEventListener("click", () => {
+  showPage("profile");
+});
+
+// CONNECT MOBILE MENU
+
+document.getElementById("menuToggle").addEventListener("click", () => {
+  document.getElementById("sidebar").classList.toggle("open");
+  document.getElementById("mobileOverlay").classList.toggle("show");
+});
+
+document.getElementById("mobileOverlay").addEventListener("click", () => {
+  document.getElementById("sidebar").classList.remove("open");
+  document.getElementById("mobileOverlay").classList.remove("show");
+});
+  
     async function verifyLandlord() {
       try {
         const sessionResult = await auth.getSession();
