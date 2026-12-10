@@ -472,26 +472,7 @@ const pricingInputs = [
   nightlyPriceInput
 ];
 
-function updatePricingSelection(selectedInput) {
-  pricingInputs.forEach(input => {
-    if (!input) return;
 
-    if (input !== selectedInput) {
-      input.value = "";
-      input.disabled = selectedInput.value.trim() !== "";
-    } else {
-      input.disabled = false;
-    }
-  });
-}
-
-pricingInputs.forEach(input => {
-  if (!input) return;
-
-  input.addEventListener("input", () => {
-    updatePricingSelection(input);
-  });
-});
 
 function updatePricingSelection(selectedInput, clearOtherPrices = true) {
   const hasSelection =
