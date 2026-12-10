@@ -1916,6 +1916,21 @@ if (selectedPriceInput) {
   document.getElementById("propertyParkingType").value = property.parking_type || "";
   document.getElementById("propertyParkingDescription").value =
     property.parking_description || "";
+      const selectedMeals = Array.isArray(property.meal_options)
+  ? property.meal_options
+  : [];
+
+document.getElementById("mealBreakfast").checked =
+  selectedMeals.includes("Breakfast");
+
+document.getElementById("mealLunch").checked =
+  selectedMeals.includes("Lunch");
+
+document.getElementById("mealDinner").checked =
+  selectedMeals.includes("Dinner");
+
+document.getElementById("mealSelfCatering").checked =
+  selectedMeals.includes("Self-catering");jkgj
   document.getElementById("propertyAddress").value =
     property.address ?? property.street_address ?? "";
   document.getElementById("propertySuburb").value = property.suburb || "";
