@@ -537,6 +537,7 @@ replaceButton.addEventListener("click", () => {
 }
 
 // Load existing photographs for a property
+
 async function loadPropertyPhotos(propertyId) {
   const section = document.getElementById("propertyPhotoSection");
 
@@ -546,32 +547,63 @@ async function loadPropertyPhotos(propertyId) {
 
   const mainStatus = document.getElementById("propertyPhotoStatus");
   const parkingStatus = document.getElementById("parkingPhotoStatus");
+  const mainCount = document.getElementById("propertyPhotoCount");
+  const parkingCount = document.getElementById("parkingPhotoCount");
 
   mainStatus.textContent = "Loading photographs...";
   parkingStatus.textContent = "";
+
+  if (mainCount) {
+    mainCount.textContent = "Loading...";
+  }
+
+  if (parkingCount) {
+    parkingCount.textContent = "Loading...";
+  }
 
   try {
     const result = await propertyPhotoRequest(
       `/api/landlord/properties/${encodeURIComponent(propertyId)}/photos`
     );
 
-    propertyPhotos = result.photos.filter(photo => photo.media_type === "image");
-    parkingPhotos = result.photos.filter(photo => photo.media_type === "parking");
+    propertyPhotos = result.photos.filter(
+      photo => photo.media_type === "image"
+    );
+
+    parkingPhotos = result.photos.filter(
+      photo => photo.media_type === "parking"
+    );
 
     renderPhotoGallery("image");
     renderPhotoGallery("parking");
 
-    mainStatus.textContent =
-      `${propertyPhotos.length} of 20 main photographs uploaded.`;
+    if (mainCount) {
+      mainCount.textContent =
+        `${propertyPhotos.length} of 20 main photographs uploaded`;
+    }
 
-    parkingStatus.textContent =
-      `${parkingPhotos.length} of 5 parking photographs uploaded.`;
+    if (parkingCount) {
+      parkingCount.textContent =
+        `${parkingPhotos.length} of 5 parking photographs uploaded`;
+    }
+
+    mainStatus.textContent = "";
+    parkingStatus.textContent = "";
 
   } catch (error) {
     mainStatus.textContent = error.message;
     mainStatus.style.color = "#e32636";
+
+    if (mainCount) {
+      mainCount.textContent = "Unable to load photograph count";
+    }
+
+    if (parkingCount) {
+      parkingCount.textContent = "Unable to load photograph count";
+    }
   }
 }
+
 
 async function replacePropertyPhoto(photoId, mediaType) {
   const propertyId = document.getElementById("propertyId").value;
