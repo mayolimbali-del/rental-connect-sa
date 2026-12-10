@@ -322,7 +322,21 @@ function prepareProperty(body) {
 
   const parkingType = text(body.parking_type, 100);
   const parkingDescription = text(body.parking_description, 2000);
+const allowedMealOptions = [
+  "Breakfast",
+  "Lunch",
+  "Dinner",
+  "Self-catering"
+];
 
+const mealOptions = Array.isArray(body.meal_options)
+  ? [...new Set(
+      body.meal_options.filter(option =>
+        typeof option === "string" &&
+        allowedMealOptions.includes(option)
+      )
+    )]
+  : [];
   const address = text(body.address, 2000);
   const suburb = text(body.suburb, 120);
   const city = text(body.city, 120);
@@ -466,9 +480,10 @@ function prepareProperty(body) {
       description: description || null,
       property_type: propertyType,
       rental_price: rentalPrice,
-      nightly_rate: nightlyRate,
-      weekly_rate: weeklyRate,
-      deposit,
+nightly_rate: nightlyRate,
+weekly_rate: weeklyRate,
+meal_options: mealOptions,
+deposit,
       bedrooms,
       bathrooms,
       parking_spaces: parkingSpaces,
@@ -1463,6 +1478,7 @@ app.post(
 // Update a property belonging to the signed-in landlord
 
 app.put(
+ app.put(
   "/api/landlord/properties/:id",
   requireAuth,
   requireLandlord,
@@ -1506,9 +1522,10 @@ app.put(
            listing_status = $15,
            parking_type = $16,
            parking_description = $17,
+           meal_options = $18,
            updated_at = NOW()
-         WHERE id = $18
-           AND landlord_id = $19
+         WHERE id = $19
+           AND landlord_id = $20
          RETURNING *`,
         [
           property.title,
@@ -1528,6 +1545,7 @@ app.put(
           property.status,
           property.parking_type,
           property.parking_description,
+          JSON.stringify(property.meal_options),
           req.params.id,
           req.landlord.user_id
         ]
@@ -1551,7 +1569,6 @@ app.put(
     }
   }
 );
-
 
 
 // Delete a property belonging to the signed-in landlord
