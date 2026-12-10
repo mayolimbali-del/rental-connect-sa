@@ -1830,7 +1830,8 @@ function resetPropertyForm() {
       try {
         const result = await propertyAPI(`/api/landlord/properties/${encodeURIComponent(propertyId)}`, { method:"DELETE" });
         showPropertyMessage(result.message || "Property deleted successfully.");
-        await loadProperties();
+await loadProperties();
+await loadDashboardSummary();
       } catch (error) {
         showPropertyMessage(error.message, true);
       }
@@ -1906,7 +1907,7 @@ if (propertyForm) {
       saveButton.textContent = "UPDATE PROPERTY";
 
       await loadProperties();
-
+await loadDashboardSummary();
       showPage("add-property");
 
       showPropertyFormMessage(
