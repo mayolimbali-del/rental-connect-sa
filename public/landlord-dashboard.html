@@ -1699,6 +1699,12 @@ async function renderProperties(properties) {
               ">
                 ${formatPropertyPrice(property.rental_price)}
                 <span style="font-size:12px;color:#aaa;font-weight:normal;">/ month</span>
+                ${formatPropertyPrice(
+  property.nightly_rate || property.weekly_rate || property.rental_price || property.monthly_rent
+)}
+<span style="font-size:12px;color:#aaa;font-weight:normal;">
+  ${property.nightly_rate ? "/ night" : property.weekly_rate ? "/ week" : "/ month"}
+</span>
               </div>
 
               <div style="
