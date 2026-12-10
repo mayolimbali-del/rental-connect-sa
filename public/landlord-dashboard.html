@@ -1954,66 +1954,45 @@ await loadDashboardSummary();
     };
 
     function showPage(page) {
-      const selectedSection = document.getElementById("page-" + page);
-      if (!selectedSection) return;
+  const selectedSection = document.getElementById("page-" + page);
+  if (!selectedSection) return;
 
-      document.querySelectorAll(".page-section").forEach(section => section.classList.remove("active"));
-      selectedSection.classList.add("active");
+  document.querySelectorAll(".page-section").forEach(section => section.classList.remove("active"));
+  selectedSection.classList.add("active");
 
-      document.querySelectorAll(".nav-item[data-page]").forEach(button => {
-        button.classList.toggle("active", button.dataset.page === page);
-      });
+  document.querySelectorAll(".nav-item[data-page]").forEach(button => {
+    button.classList.toggle("active", button.dataset.page === page);
+  });
 
-      const info = sectionInfo[page];
-      document.getElementById("topPageTitle").textContent =
-        page === "profile" ? "MY PROFILE" : page === "overview" ? "DASHBOARD OVERVIEW" : info ? info.title : "DASHBOARD";
-const info = sectionInfo[page];
-document.getElementById("topPageTitle").textContent =
-  page === "profile" ? "MY PROFILE" : page === "overview" ? "DASHBOARD OVERVIEW" : info ? info.title : "DASHBOARD";
+  const info = sectionInfo[page];
 
-if (page === "overview") loadDashboardSummary();
+  document.getElementById("topPageTitle").textContent =
+    page === "profile" ? "MY PROFILE" : page === "overview" ? "DASHBOARD OVERVIEW" : info ? info.title : "DASHBOARD";
 
-if (page === "profile") {
-      if (page === "profile") {
-        refreshLandlordProfile().catch(error => {
-          console.error("Could not refresh landlord profile:", error);
-          document.getElementById("photoStatus").textContent =
-            "Your profile is shown, but the latest photo could not be refreshed.";
-        });
-      }
+  if (page === "overview") loadDashboardSummary();
 
-      if (page === "properties") loadProperties();
-
-      if (info && page !== "properties" && page !== "add-property" && page !== "profile") {
-        selectedSection.innerHTML = `
-          <div class="section-heading"><div><h2>${info.heading}</h2><p>${info.description}</p></div><span class="feature-status">FEATURE IN DEVELOPMENT</span></div>
-          <div class="panel empty-state"><div class="empty-icon">${info.icon}</div><h3>${info.heading}</h3><p>This section is part of your RENTAL CONNECT SA landlord management system. We will connect it to your database and make its functions operational during the development stages.</p><span class="feature-status">DATABASE CONNECTION COMING NEXT</span></div>
-          <div class="panel"><h3>Planned features</h3><div class="feature-list">${info.features.map(feature => `<div>✓ &nbsp; ${feature}</div>`).join("")}</div></div>
-        `;
-      }
-
-      document.getElementById("sidebar").classList.remove("open");
-      document.getElementById("mobileOverlay").classList.remove("show");
-      window.scrollTo({top:0,behavior:"smooth"});
-    }
-
-    document.querySelectorAll(".nav-item[data-page]").forEach(button => {
-      button.addEventListener("click", () => showPage(button.dataset.page));
+  if (page === "profile") {
+    refreshLandlordProfile().catch(error => {
+      console.error("Could not refresh landlord profile:", error);
+      document.getElementById("photoStatus").textContent =
+        "Your profile is shown, but the latest photo could not be refreshed.";
     });
-    document.querySelectorAll("[data-go]").forEach(button => {
-      button.addEventListener("click", () => showPage(button.dataset.go));
-    });
-    document.getElementById("topProfilePhoto").addEventListener("click", () => showPage("profile"));
+  }
 
-    document.getElementById("menuToggle").addEventListener("click", () => {
-      document.getElementById("sidebar").classList.toggle("open");
-      document.getElementById("mobileOverlay").classList.toggle("show");
-    });
-    document.getElementById("mobileOverlay").addEventListener("click", () => {
-      document.getElementById("sidebar").classList.remove("open");
-      document.getElementById("mobileOverlay").classList.remove("show");
-    });
+  if (page === "properties") loadProperties();
 
+  if (info && page !== "properties" && page !== "add-property" && page !== "profile") {
+    selectedSection.innerHTML = `
+      <div class="section-heading"><div><h2>${info.heading}</h2><p>${info.description}</p></div><span class="feature-status">FEATURE IN DEVELOPMENT</span></div>
+      <div class="panel empty-state"><div class="empty-icon">${info.icon}</div><h3>${info.heading}</h3><p>This section is part of your RENTAL CONNECT SA landlord management system. We will connect it to your database and make its functions operational during the development stages.</p><span class="feature-status">DATABASE CONNECTION COMING NEXT</span></div>
+      <div class="panel"><h3>Planned features</h3><div class="feature-list">${info.features.map(feature => `<div>✓ &nbsp; ${feature}</div>`).join("")}</div></div>
+    `;
+  }
+
+  document.getElementById("sidebar").classList.remove("open");
+  document.getElementById("mobileOverlay").classList.remove("show");
+  window.scrollTo({top:0,behavior:"smooth"});
+}
     async function verifyLandlord() {
       try {
         const sessionResult = await auth.getSession();
