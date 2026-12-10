@@ -270,8 +270,25 @@
   <option value="Country houses">Country houses</option>
   <option value="Houseboats">Houseboats</option>
 </select></div>
-              <div class="form-field"><label for="propertyPrice">Monthly rental price (R) *</label><input id="propertyPrice" type="number" min="1" step="0.01" placeholder="4500" required></div>
-              <div class="form-field"><label for="propertyDeposit">Deposit (R)</label><input id="propertyDeposit" type="number" min="0" step="0.01" value="0"></div>
+              <div class="form-field">
+  <label for="propertyPrice">Monthly price (R)</label>
+  <input id="propertyPrice" type="number" min="1" step="0.01" placeholder="4500">
+</div>
+
+<div class="form-field">
+  <label for="propertyWeeklyPrice">Weekly price (R)</label>
+  <input id="propertyWeeklyPrice" type="number" min="1" step="0.01" placeholder="2500">
+</div>
+
+<div class="form-field">
+  <label for="propertyNightlyPrice">Nightly price (R)</label>
+  <input id="propertyNightlyPrice" type="number" min="1" step="0.01" placeholder="850">
+</div>
+
+<div class="form-field">
+  <label for="propertyDeposit">Deposit (R)</label>
+  <input id="propertyDeposit" type="number" min="0" step="0.01" value="0">
+</div>
               <div class="form-field"><label for="propertyBedrooms">Bedrooms</label><input id="propertyBedrooms" type="number" min="0" step="1" value="0"></div>
               <div class="form-field"><label for="propertyBathrooms">Bathrooms</label><input id="propertyBathrooms" type="number" min="0" step="1" value="0"></div>
              
@@ -1803,6 +1820,11 @@ function resetPropertyForm() {
   document.getElementById("propertyType").value = property.property_type || "";
   document.getElementById("propertyPrice").value =
     property.rental_price ?? property.monthly_rent ?? "";
+      document.getElementById("propertyNightlyPrice").value =
+  property.nightly_rate ?? "";
+
+document.getElementById("propertyWeeklyPrice").value =
+  property.weekly_rate ?? "";
   document.getElementById("propertyDeposit").value = property.deposit ?? "";
   document.getElementById("propertyBedrooms").value = property.bedrooms ?? 0;
   document.getElementById("propertyBathrooms").value = property.bathrooms ?? 0;
@@ -1885,6 +1907,8 @@ if (propertyForm) {
       description: document.getElementById("propertyDescription").value.trim(),
       property_type: document.getElementById("propertyType").value,
       rental_price: document.getElementById("propertyPrice").value,
+      nightly_rate: document.getElementById("propertyNightlyPrice").value,
+weekly_rate: document.getElementById("propertyWeeklyPrice").value,
       deposit: document.getElementById("propertyDeposit").value || 0,
       bedrooms: document.getElementById("propertyBedrooms").value || 0,
       bathrooms: document.getElementById("propertyBathrooms").value || 0,
