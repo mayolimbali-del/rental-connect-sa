@@ -1966,7 +1966,13 @@ if (propertyForm) {
       const info = sectionInfo[page];
       document.getElementById("topPageTitle").textContent =
         page === "profile" ? "MY PROFILE" : page === "overview" ? "DASHBOARD OVERVIEW" : info ? info.title : "DASHBOARD";
+const info = sectionInfo[page];
+document.getElementById("topPageTitle").textContent =
+  page === "profile" ? "MY PROFILE" : page === "overview" ? "DASHBOARD OVERVIEW" : info ? info.title : "DASHBOARD";
 
+if (page === "overview") loadDashboardSummary();
+
+if (page === "profile") {
       if (page === "profile") {
         refreshLandlordProfile().catch(error => {
           console.error("Could not refresh landlord profile:", error);
@@ -2035,6 +2041,7 @@ if (propertyForm) {
         updateProfileDetails(result.landlord);
         document.getElementById("loading").style.display = "none";
         document.getElementById("dashboard").style.display = "block";
+        loadDashboardSummary();
       } catch (error) {
         console.error("Landlord dashboard verification failed:", error);
         document.getElementById("loading").style.display = "none";
