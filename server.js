@@ -1478,7 +1478,6 @@ app.post(
 // Update a property belonging to the signed-in landlord
 
 app.put(
- app.put(
   "/api/landlord/properties/:id",
   requireAuth,
   requireLandlord,
