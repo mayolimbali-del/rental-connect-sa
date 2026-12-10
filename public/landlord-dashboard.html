@@ -296,20 +296,25 @@
   </div>
 </div>
 
+
 <div id="propertyPhotoSection" class="full-width" style="display:none;">
   <h3>PROPERTY PHOTOGRAPHS</h3>
   <p>Add at least 5 main property photographs before making your listing available. You can upload up to 20.</p>
 
+  <p id="propertyPhotoCount" style="color:#d6ad55;font-weight:bold;">
+    0 of 20 main photographs uploaded
+  </p>
+
   <label for="propertyPhotos" class="gold-button" style="display:inline-block;cursor:pointer;margin:10px 0;">
-  + ADD PHOTOS
-</label>
-<input
-  id="propertyPhotos"
-  type="file"
-  accept="image/jpeg,image/png,image/webp"
-  multiple
-  hidden
->
+    + ADD PHOTOS
+  </label>
+  <input
+    id="propertyPhotos"
+    type="file"
+    accept="image/jpeg,image/png,image/webp"
+    multiple
+    hidden
+  >
   <div id="propertyPhotoStatus" role="status" aria-live="polite"></div>
   <div id="propertyPhotoGallery"></div>
 
@@ -318,26 +323,24 @@
   <h3>PARKING PHOTOGRAPHS</h3>
   <p>Upload up to 5 photographs showing the parking facilities. These do not count towards the 5 main photographs.</p>
 
+  <p id="parkingPhotoCount" style="color:#d6ad55;font-weight:bold;">
+    0 of 5 parking photographs uploaded
+  </p>
+
   <label for="parkingPhotos" class="gold-button" style="display:inline-block;cursor:pointer;margin:10px 0;">
-  + ADD PARKING PHOTOS
-</label>
-<input
-  id="parkingPhotos"
-  type="file"
-  accept="image/jpeg,image/png,image/webp"
-  multiple
-  hidden
->
+    + ADD PARKING PHOTOS
+  </label>
+  <input
+    id="parkingPhotos"
+    type="file"
+    accept="image/jpeg,image/png,image/webp"
+    multiple
+    hidden
+  >
 
   <div id="parkingPhotoStatus" role="status" aria-live="polite"></div>
   <div id="parkingPhotoGallery"></div>
 </div>
-
-              <div class="profile-form-actions"><button class="gold-button" id="savePropertyBtn" type="submit">SAVE PROPERTY</button><button class="secondary-button" id="cancelPropertyBtn" type="button">← BACK TO MY PROPERTIES</button></div>
-              <div id="propertyFormStatus" class="full-width" role="status" aria-live="polite"></div>
-            </form>
-          </div>
-        </section>
 
         <section class="page-section" id="page-gps"></section>
         <section class="page-section" id="page-enquiries"></section>
