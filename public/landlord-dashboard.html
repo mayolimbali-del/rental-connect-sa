@@ -1036,6 +1036,37 @@ document.getElementById("parkingPhotos").addEventListener("change", async event 
       return result;
     }
 
+async function loadDashboardSummary() {
+  try {
+    const result = await propertyAPI("/api/landlord/dashboard-summary");
+    const summary = result.summary;
+
+    document.getElementById("overviewTotalProperties").textContent =
+      summary.total_properties ?? 0;
+
+    document.getElementById("overviewNewEnquiries").textContent =
+      summary.new_enquiries ?? 0;
+
+    document.getElementById("overviewViewingRequests").textContent =
+      summary.pending_viewing_requests ?? 0;
+
+    document.getElementById("overviewRentalIncome").textContent =
+      formatPropertyPrice(Number(summary.monthly_rental_income) || 0);
+
+    document.getElementById("propertyTotal").textContent =
+      summary.total_properties ?? 0;
+
+    document.getElementById("propertyAvailable").textContent =
+      summary.available_properties ?? 0;
+
+    document.getElementById("propertyOccupied").textContent =
+      summary.occupied_properties ?? 0;
+
+  } catch (error) {
+    console.error("Dashboard summary could not be loaded:", error);
+  }
+}
+
     function showPropertyMessage(message, isError = false) {
       if (!propertyMessage) return;
       propertyMessage.textContent = message;
