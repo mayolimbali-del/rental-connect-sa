@@ -300,14 +300,16 @@
   <h3>PROPERTY PHOTOGRAPHS</h3>
   <p>Add at least 5 main property photographs before making your listing available. You can upload up to 20.</p>
 
-  <label for="propertyPhotos">Main property photographs</label>
-  <input
-    id="propertyPhotos"
-    type="file"
-    accept="image/jpeg,image/png,image/webp"
-    multiple
-  >
-
+  <label for="propertyPhotos" class="gold-button" style="display:inline-block;cursor:pointer;margin:10px 0;">
+  + ADD PHOTOS
+</label>
+<input
+  id="propertyPhotos"
+  type="file"
+  accept="image/jpeg,image/png,image/webp"
+  multiple
+  hidden
+>
   <div id="propertyPhotoStatus" role="status" aria-live="polite"></div>
   <div id="propertyPhotoGallery"></div>
 
@@ -316,13 +318,16 @@
   <h3>PARKING PHOTOGRAPHS</h3>
   <p>Upload up to 5 photographs showing the parking facilities. These do not count towards the 5 main photographs.</p>
 
-  <label for="parkingPhotos">Parking photographs</label>
-  <input
-    id="parkingPhotos"
-    type="file"
-    accept="image/jpeg,image/png,image/webp"
-    multiple
-  >
+  <label for="parkingPhotos" class="gold-button" style="display:inline-block;cursor:pointer;margin:10px 0;">
+  + ADD PARKING PHOTOS
+</label>
+<input
+  id="parkingPhotos"
+  type="file"
+  accept="image/jpeg,image/png,image/webp"
+  multiple
+  hidden
+>
 
   <div id="parkingPhotoStatus" role="status" aria-live="polite"></div>
   <div id="parkingPhotoGallery"></div>
