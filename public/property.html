@@ -16,14 +16,21 @@
     main{padding:30px 0 65px}.crumb{font-size:12px;color:var(--muted);margin-bottom:20px}.crumb a{color:#9b7426;font-weight:700}.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start}.gallery{display:grid;grid-template-columns:1.5fr 1fr;grid-template-rows:210px 160px;gap:10px;border-radius:18px;overflow:hidden;background:#e6eaf0}.photo{background:linear-gradient(135deg,#e5eaf1,#cfd8e4);overflow:hidden;display:grid;place-items:center;color:#8492a5;font-size:40px}.photo:first-child{grid-row:span 2}.photo img{width:100%;height:100%;object-fit:cover}.photo.empty-photo{font-size:48px}.content-card,.booking-card{background:white;border:1px solid var(--line);border-radius:16px;padding:25px;box-shadow:0 8px 28px rgba(8,24,48,.04)}.content-card{margin-top:20px}.type{font-size:10px;text-transform:uppercase;letter-spacing:1.7px;font-weight:800;color:#a17b2e}.title{font:800 clamp(25px,4vw,36px)/1.15 Manrope;color:var(--navy);margin:9px 0}.location{font-size:13px;color:var(--muted)}.facts{display:flex;gap:20px;flex-wrap:wrap;padding:19px 0;margin:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:13px;color:#46546a}.facts strong{color:var(--navy)}h2{font:800 19px Manrope;color:var(--navy);margin:0 0 13px}.description{font-size:14px;line-height:1.85;color:#536176;white-space:pre-line}.amenities{display:flex;gap:9px;flex-wrap:wrap;margin-top:17px}.amenity{background:#f3f5f8;border:1px solid #e6eaf0;border-radius:30px;padding:8px 12px;font-size:11px;color:#43516a}.booking-card{position:sticky;top:20px}.price{font:800 27px Manrope;color:var(--navy)}.price small{font:500 12px "DM Sans";color:var(--muted)}.price-row{padding:15px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;font-size:12px}.price-row span{color:var(--muted)}.chat{display:block;width:100%;border:0;border-radius:9px;background:var(--navy);color:white;padding:15px;font-size:12px;font-weight:800;cursor:pointer;margin-top:18px}.chat:hover{background:var(--navy2)}.chat:disabled{opacity:.65;cursor:wait}.notice{margin-top:12px;padding:11px 12px;border-radius:8px;background:#fff7e5;color:#765b22;font-size:12px;line-height:1.5}.notice[hidden]{display:none}.trust{font-size:11px;color:var(--muted);line-height:1.6;margin-top:14px}.state{padding:45px 20px;text-align:center;background:white;border:1px solid var(--line);border-radius:16px;color:var(--muted)}.state h1{font:800 22px Manrope;color:var(--navy)}.back{display:inline-block;margin-top:10px;color:#9b7426;font-weight:700;font-size:13px}
     @media(max-width:800px){.layout{grid-template-columns:1fr}.booking-card{position:static;grid-row:1}.gallery{grid-template-rows:190px 130px}}@media(max-width:520px){.gallery{grid-template-columns:1fr 1fr;grid-template-rows:190px 100px}.photo:first-child{grid-column:span 2;grid-row:auto}.content-card,.booking-card{padding:19px}.nav{height:64px}.brand{font-size:17px}}
   </style>
+  <link rel="icon" type="image/svg+xml" href="/app-icon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Rental Connect">
+  <link rel="apple-touch-icon" href="/app-icon.svg">
 </head>
 <body>
   <div class="top"><div class="wrap">SOUTH AFRICAN ROOTS · A WORLD OF PLACES TO STAY</div></div>
-  <header><div class="wrap nav"><a class="brand" href="/">RENTAL <b>CONNECT</b> SA</a><a href="/">← Back to properties</a></div></header>
+  <header><div class="wrap nav"><a class="brand" href="/" style="display:flex;align-items:center;gap:9px"><img src="/app-icon.svg" alt="" width="36" height="36">RENTAL <b>CONNECT</b> SA</a><a href="/">← Back to properties</a></div></header>
   <main class="wrap" id="propertyRoot">
     <div class="state"><h1>Loading property…</h1><p>Getting the latest listing details.</p></div>
   </main>
   <script type="module" src="/auth.js"></script>
   <script type="module" src="/property.js"></script>
+
+<script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js").catch(() => {})); }</script>
 </body>
 </html>

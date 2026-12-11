@@ -227,6 +227,11 @@
       .section-heading{align-items:flex-start;flex-wrap:wrap}
     }
   </style>
+  <link rel="icon" type="image/svg+xml" href="/app-icon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Rental Connect">
+  <link rel="apple-touch-icon" href="/app-icon.svg">
 </head>
 <body>
   <div id="loading">
@@ -244,7 +249,7 @@
     <div class="mobile-overlay" id="mobileOverlay"></div>
     <aside class="sidebar" id="sidebar">
       <div class="brand">
-        <div class="brand-name">RENTAL CONNECT SA</div>
+        <div style="display:flex;align-items:center;gap:10px"><img src="/app-icon.svg" alt="" width="38" height="38"><div class="brand-name">RENTAL CONNECT SA</div></div>
         <div class="brand-subtitle">LANDLORD PORTAL</div>
       </div>
       <div class="nav-label">MAIN MENU</div>
@@ -2533,5 +2538,7 @@ document.getElementById("mobileOverlay").addEventListener("click", () => {
 
     verifyLandlord();
   </script>
+
+<script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js").catch(() => {})); }</script>
 </body>
 </html>

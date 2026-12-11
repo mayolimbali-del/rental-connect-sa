@@ -27,11 +27,16 @@
     @media(max-width:480px){.wrap{width:92%}.topline .wrap{font-size:10px}.brand{font-size:18px}.nav-actions .btn{min-height:40px;padding:0 12px}.hero h1{letter-spacing:-1.5px}.search-card{padding:18px}.search-head{align-items:flex-start;flex-direction:column}.search-grid{grid-template-columns:1fr}.listing-grid{grid-template-columns:1fr}.property-photo{height:215px}.footer-grid{grid-template-columns:1fr}}
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important}}
   </style>
+  <link rel="icon" type="image/svg+xml" href="/app-icon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Rental Connect">
+  <link rel="apple-touch-icon" href="/app-icon.svg">
 </head>
 <body>
   <div class="topline"><div class="wrap"><span>South African roots. A world of places to stay.</span><span><strong>RENTAL CONNECT SA</strong> &nbsp;·&nbsp; Homes &nbsp;·&nbsp; Stays &nbsp;·&nbsp; Experiences</span></div></div>
   <header><div class="wrap nav">
-    <a href="/" class="brand" aria-label="RENTAL CONNECT SA home">RENTAL <b>CONNECT</b> SA</a>
+    <a href="/" class="brand" aria-label="RENTAL CONNECT SA home" style="display:flex;align-items:center;gap:9px"><img src="/app-icon.svg" alt="" width="38" height="38">RENTAL <b>CONNECT</b> SA</a>
     <nav aria-label="Main navigation"><a href="/">Home</a><a href="#properties">Find a place</a><a href="#travellers">Holiday stays</a><a href="/messages.html" id="messagesNav" hidden>My messages</a><a href="#how-it-works">How it works</a><a href="#hosts">List your property</a></nav>
     <div class="nav-actions"><a href="#account" class="btn btn-dark nav-button" id="accountBtn">Sign in</a></div>
   </div></header>
@@ -177,5 +182,7 @@
   </script>
   <script type="module" src="/auth.js"></script>
   <script type="module" src="/chat-launcher.js"></script>
+
+<script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js").catch(() => {})); }</script>
 </body>
 </html>

@@ -19,10 +19,15 @@
     .chat{display:flex;flex-direction:column;min-width:0}.chat-head{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}.chat-head strong{font:700 15px Manrope;color:var(--navy)}.chat-head small{display:block;color:var(--muted);font-size:11px;margin-top:4px}.chat-body{padding:22px;overflow:auto;flex:1;background:linear-gradient(#fbfcfd,#f7f9fb)}.bubble-row{display:flex;margin:10px 0}.bubble-row.mine{justify-content:flex-end}.bubble{max-width:min(76%,520px);padding:11px 14px;border-radius:14px 14px 14px 4px;background:#fff;border:1px solid var(--line);box-shadow:0 2px 6px rgba(0,0,0,.025)}.mine .bubble{background:var(--navy2);color:#fff;border-color:var(--navy2);border-radius:14px 14px 4px 14px}.bubble p{margin:0;font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.bubble time{display:block;margin-top:6px;font-size:9px;opacity:.65;text-align:right}.composer{padding:15px 18px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:flex-end}.composer textarea{resize:none;min-height:46px;max-height:130px;flex:1;border:1px solid #dce2ea;border-radius:10px;padding:12px;font:13px "DM Sans";outline-color:var(--gold)}.send{height:46px;padding:0 20px;border:0;border-radius:9px;background:var(--navy);color:#fff;font-size:12px;font-weight:800;cursor:pointer}.send:disabled{opacity:.5;cursor:not-allowed}.status{padding:10px 18px;color:#9b7426;font-size:11px;min-height:30px}.empty{margin:auto;text-align:center;padding:35px;color:var(--muted);max-width:420px}.empty .icon{font-size:34px;color:var(--gold)}.empty h3{font:700 18px Manrope;color:var(--navy);margin:10px 0}.empty p{font-size:12px;line-height:1.7}.primary{display:inline-block;background:var(--navy);color:#fff;border-radius:8px;padding:12px 17px;font-size:12px;font-weight:800}
     @media(max-width:720px){.page{padding-top:22px}.messenger{height:calc(100vh - 170px);min-height:500px;grid-template-columns:1fr}.inbox{border-right:0}.chat{display:none}.messenger.chat-open .inbox{display:none}.messenger.chat-open .chat{display:flex}.navlinks{gap:10px;font-size:11px}.brand{font-size:17px}.heading h1{font-size:26px}}
   </style>
+  <link rel="icon" type="image/svg+xml" href="/app-icon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Rental Connect">
+  <link rel="apple-touch-icon" href="/app-icon.svg">
 </head>
 <body>
   <header><div class="wrap nav">
-    <a href="/" class="brand">RENTAL <b>CONNECT</b> SA</a>
+    <a href="/" class="brand" style="display:flex;align-items:center;gap:9px"><img src="/app-icon.svg" alt="" width="36" height="36">RENTAL <b>CONNECT</b> SA</a>
     <div class="navlinks"><a href="/">Explore properties</a><a id="dashboardNav" href="/tenant-dashboard.html" hidden>My dashboard</a><a href="#account" class="nav-button">Sign in</a></div>
   </div></header>
   <main class="wrap page" id="account">
@@ -38,5 +43,7 @@
   </main>
   <script type="module" src="/auth.js"></script>
   <script type="module" src="/messaging.js"></script>
+
+<script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js").catch(() => {})); }</script>
 </body>
 </html>

@@ -19,9 +19,14 @@
     @media(max-width:760px){.links{gap:12px;font-size:11px}.quick{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.welcome{padding:24px}.card{padding:18px}}
     @media(max-width:440px){.top{height:auto;padding:14px 0}.nav{align-items:flex-start;flex-direction:column}.links{width:100%;justify-content:space-between}.conversation{align-items:flex-start;flex-direction:column}.open-chat{width:100%}}
   </style>
+  <link rel="icon" type="image/svg+xml" href="/app-icon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Rental Connect">
+  <link rel="apple-touch-icon" href="/app-icon.svg">
 </head>
 <body>
-  <header class="top"><div class="wrap nav"><a class="brand" href="/">RENTAL CONNECT <b>SA</b></a><nav class="links" aria-label="Tenant navigation"><a href="/">Find a place</a><a href="/messages.html">My messages</a><a href="#how">How it works</a></nav></div></header>
+  <header class="top"><div class="wrap nav"><a class="brand" href="/" style="display:flex;align-items:center;gap:9px"><img src="/app-icon.svg" alt="" width="36" height="36">RENTAL CONNECT <b>SA</b></a><nav class="links" aria-label="Tenant navigation"><a href="/">Find a place</a><a href="/messages.html">My messages</a><a href="#how">How it works</a></nav></div></header>
   <main class="wrap">
     <section class="welcome"><div class="eyebrow">YOUR RENTAL SPACE</div><h1>Welcome<span id="firstName"></span>.</h1><p>Your search for the right place starts here. Explore available properties, speak directly with owners and keep your rental conversations in one convenient place.</p></section>
     <section class="quick" aria-label="Quick actions">
@@ -39,5 +44,7 @@
     </div>
   </main>
   <script type="module" src="/tenant-dashboard.js"></script>
+
+<script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js").catch(() => {})); }</script>
 </body>
 </html>
