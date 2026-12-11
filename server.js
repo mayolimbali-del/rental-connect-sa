@@ -1847,7 +1847,7 @@ app.get("/api/conversations", requireAuth, async (req, res, next) => {
       [user.id]
     );
 
-    return res.json({ success: true, conversations: result.rows });
+    return res.json({ success: true, user_id: user.id, conversations: result.rows });
   } catch (error) {
     next(error);
   }
