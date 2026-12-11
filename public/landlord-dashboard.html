@@ -320,6 +320,12 @@
     <div class="stat-label">Monthly Rental Income</div>
     <div class="stat-note">Based on your occupied properties</div>
   </div>
+  <div class="stat-card">
+    <div class="stat-top"><span class="stat-icon">✉</span></div>
+    <div class="stat-value" id="overviewUnreadMessages">—</div>
+    <div class="stat-label">Unread Messages</div>
+    <div class="stat-note">New messages from tenants and guests</div>
+  </div>
 </div>
 
           <div class="section-heading"><div><h2>Quick Actions</h2><p>Access your most important tools</p></div></div>
@@ -329,7 +335,7 @@
             <button class="action-card" data-go="gps"><span class="action-icon">◎</span><strong>Property GPS</strong><span>Locate your rental properties</span></button>
             <button class="action-card" data-go="enquiries"><span class="action-icon">✉</span><strong>View Enquiries</strong><span>Connect with prospective tenants</span></button>
           </div>
-          <div class="panel"><h3>Welcome to your property management centre</h3><p>Your dashboard is ready. As we connect each feature to your database, your actual properties, enquiries, viewing requests and financial information will appear here.</p></div>
+          <div class="panel"><h3>Stay connected with tenants and guests</h3><p>Answer questions, discuss viewing arrangements and keep property conversations in one secure place.</p><a class="gold-button" href="/messages.html">OPEN YOUR MESSAGES</a></div>
         </section>
 
         <section class="page-section" id="page-properties">
@@ -1320,6 +1326,23 @@ async function loadDashboardSummary() {
 
   } catch (error) {
     console.error("Dashboard summary could not be loaded:", error);
+  }
+
+  // Keep messaging separate so property stats still work before the
+  // conversations/messages migration is applied.
+  const unreadElement = document.getElementById("overviewUnreadMessages");
+  if (unreadElement) {
+    try {
+      const inbox = await propertyAPI("/api/conversations");
+      const unreadTotal = (inbox.conversations || []).reduce(
+        (total, conversation) => total + (Number(conversation.unread_count) || 0),
+        0
+      );
+      unreadElement.textContent = unreadTotal;
+    } catch (error) {
+      unreadElement.textContent = "—";
+      console.info("Unread message count is unavailable until messaging is enabled.");
+    }
   }
 }
 
