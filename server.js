@@ -1613,6 +1613,122 @@ app.delete(
   }
 );
 
+// Public, read-only property search for the marketplace homepage.
+app.get("/api/properties", async (req, res, next) => {
+  try {
+    const location = typeof req.query.location === "string"
+      ? req.query.location.trim().slice(0, 120)
+      : "";
+    const propertyType = typeof req.query.type === "string"
+      ? req.query.type.trim().slice(0, 80)
+      : "";
+    const period = typeof req.query.period === "string"
+      ? req.query.period.trim().toLowerCase()
+      : "monthly";
+    const allowedPeriods = ["monthly", "weekly", "nightly"];
+
+    if (!allowedPeriods.includes(period)) {
+      return res.status(400).json({
+        success: false,
+        message: "Choose a valid rental period."
+      });
+    }
+
+    const rawMaxPrice = req.query.maxPrice;
+    const maxPrice = rawMaxPrice === undefined || rawMaxPrice === ""
+      ? null
+      : Number(rawMaxPrice);
+
+    if (maxPrice !== null && (!Number.isFinite(maxPrice) || maxPrice <= 0)) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter a valid maximum price."
+      });
+    }
+
+    const result = await pool.query(
+      \`SELECT
+         p.id,
+         p.title,
+         p.description,
+         p.property_type,
+         p.monthly_rent,
+         p.weekly_rate,
+         p.nightly_rate,
+         p.bedrooms,
+         p.bathrooms,
+         p.parking_spaces,
+         p.suburb,
+         p.city,
+         p.province,
+         p.max_guests,
+         p.meal_options,
+         p.created_at
+       FROM public.properties p
+       WHERE LOWER(COALESCE(p.listing_status, '')) = 'published'
+         AND (
+           $1::text = ''
+           OR CONCAT_WS(' ', p.suburb, p.city, p.province)
+             ILIKE '%' || $1 || '%'
+         )
+         AND ($2::text = '' OR p.property_type = $2)
+         AND (
+           CASE $3::text
+             WHEN 'monthly' THEN p.monthly_rent
+             WHEN 'weekly' THEN p.weekly_rate
+             WHEN 'nightly' THEN p.nightly_rate
+           END
+         ) IS NOT NULL
+         AND (
+           $4::numeric IS NULL
+           OR CASE $3::text
+                WHEN 'monthly' THEN p.monthly_rent
+                WHEN 'weekly' THEN p.weekly_rate
+                WHEN 'nightly' THEN p.nightly_rate
+              END <= $4
+         )
+       ORDER BY p.created_at DESC
+       LIMIT 24\`,
+      [location, propertyType, period, maxPrice]
+    );
+
+    const propertyIds = result.rows.map(property => property.id);
+    let photosByProperty = {};
+
+    if (propertyIds.length) {
+      const mediaResult = await pool.query(
+        \`SELECT DISTINCT ON (property_id)
+           property_id, media_url
+         FROM public.property_media
+         WHERE property_id = ANY($1::uuid[])
+           AND media_type = 'image'
+         ORDER BY property_id, display_order ASC, created_at ASC\`,
+        [propertyIds]
+      );
+
+      photosByProperty = Object.fromEntries(
+        await Promise.all(mediaResult.rows.map(async photo => [
+          photo.property_id,
+          await createPhotoUrl(photo.media_url)
+        ]))
+      );
+    }
+
+    return res.json({
+      success: true,
+      properties: result.rows.map(property => ({
+        ...property,
+        photo_url: photosByProperty[property.id] || null
+      })),
+      count: result.rows.length,
+      currency: "ZAR",
+      period
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // ==========================================
 // WEBSITE
 // ==========================================
