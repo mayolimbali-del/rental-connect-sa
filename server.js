@@ -1744,7 +1744,18 @@ app.get("/api/properties", async (req, res, next) => {
   }
 });
 
-    // Ensure every authenticated visitor has an application account.
+    // Return the signed-in member's application profile.
+app.get("/api/account/me", requireAuth, async (req, res, next) => {
+  try {
+    const user = await getActiveAppUser(req.authUserId);
+    if (!user) return res.status(404).json({ success: false, message: "Account setup is not complete." });
+    return res.json({ success: true, account: user });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Ensure every authenticated visitor has an application account.
 app.post("/api/account/ensure", requireAuth, async (req, res, next) => {
   let client;
   try {
