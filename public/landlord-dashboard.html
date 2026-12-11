@@ -551,23 +551,39 @@ pricingInputs.forEach(input => {
 let propertyPhotos = [];
 let parkingPhotos = [];
 
+
 async function propertyPhotoRequest(url, options = {}) {
-  if (!authToken) {
+  const tokenResult = await auth.token();
+
+  if (tokenResult.error) {
+    throw new Error("Your session could not be verified. Please sign in again.");
+  }
+
+  const freshToken =
+    tokenResult.data?.session?.token ||
+    tokenResult.data?.token ||
+    tokenResult.token ||
+    tokenResult.data?.accessToken ||
+    tokenResult.accessToken;
+
+  if (!freshToken) {
     throw new Error("Your session has expired. Please sign in again.");
   }
+
+  authToken = freshToken;
 
   const response = await fetch(url, {
     ...options,
     headers: {
-      Authorization: `Bearer ${authToken}`,
+      Authorization: `Bearer ${freshToken}`,
       ...(options.body ? { "Content-Type": "application/json" } : {}),
-      ...options.headers
+      ...(options.headers || {})
     }
   });
 
-  const result = await response.json();
+  const result = await response.json().catch(() => ({}));
 
-  if (!response.ok || !result.success) {
+  if (!response.ok || result.success === false) {
     throw new Error(result.message || "The photo request failed.");
   }
 
@@ -1137,21 +1153,45 @@ document.getElementById("parkingPhotos").addEventListener("change", async event 
       return "R " + Number(value || 0).toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
-    async function propertyAPI(url, options = {}) {
-      const response = await fetch(url, {
-        ...options,
-        headers: {
-          Authorization: `Bearer ${authToken}`,
-          ...(options.body ? { "Content-Type": "application/json" } : {}),
-          ...(options.headers || {})
-        }
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || result.success === false) {
-        throw new Error(result.message || result.error || "The request could not be completed.");
-      }
-      return result;
+    
+async function propertyAPI(url, options = {}) {
+  const tokenResult = await auth.token();
+
+  if (tokenResult.error) {
+    throw new Error("Your session could not be verified. Please sign in again.");
+  }
+
+  const freshToken =
+    tokenResult.data?.session?.token ||
+    tokenResult.data?.token ||
+    tokenResult.token ||
+    tokenResult.data?.accessToken ||
+    tokenResult.accessToken;
+
+  if (!freshToken) {
+    throw new Error("Your session has expired. Please sign in again.");
+  }
+
+  authToken = freshToken;
+
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${freshToken}`,
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.headers || {})
     }
+  });
+
+  const result = await response.json().catch(() => ({}));
+
+  if (!response.ok || result.success === false) {
+    throw new Error(result.message || result.error || "The request could not be completed.");
+  }
+
+  return result;
+}
+
 
 async function loadDashboardSummary() {
   try {
