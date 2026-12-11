@@ -15,6 +15,10 @@ module.exports = defineConfig({
         landlordDashboard: path.resolve(
           __dirname,
           "public/landlord-dashboard.html"
+        ),
+        messages: path.resolve(
+          __dirname,
+          "public/messages.html"
         )
       }
     }
