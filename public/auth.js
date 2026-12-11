@@ -41,6 +41,7 @@ return token;
 }
 let currentMode = "signin";
 let currentEmail = "";
+let currentFullName = "";
 let pendingPassword = "";
 
 const styles = `
@@ -540,6 +541,7 @@ async function handleSubmit(event) {
 
     if (currentMode === "signup") {
       const name = document.getElementById("rc-auth-name").value.trim();
+      currentFullName = name;
 
       result = await auth.signUp.email({
         name,
@@ -581,7 +583,7 @@ async function handleSubmit(event) {
               Authorization: `Bearer ${token}`
             },
             body: JSON.stringify({
-              full_name: session.user.name || session.user.full_name || session.user.displayName || "",
+              full_name: session.user.name || session.user.full_name || session.user.displayName || currentFullName || "",
               email: session.user.email || currentEmail
             })
           });
