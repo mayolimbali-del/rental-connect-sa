@@ -770,7 +770,7 @@ async function updateAuthNavigation() {
 
       if (listPropertyBtn) {
         listPropertyBtn.textContent = "List Your Property";
-        listPropertyBtn.href = "#account";
+        listPropertyBtn.href = "/landlord";
       }
 
       if (landlordJoinBtn) {
@@ -809,8 +809,7 @@ document.addEventListener("click", async (event) => {
     href === "#account" ||
     href === "#landlords" ||
     text.includes("sign in") ||
-    text.includes("join as a landlord") ||
-    text.includes("list your property")
+    text.includes("join as a landlord")
   ) {
     event.preventDefault();
 
