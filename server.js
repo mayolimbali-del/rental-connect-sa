@@ -1647,7 +1647,7 @@ app.get("/api/properties", async (req, res, next) => {
     }
 
     const result = await pool.query(
-      \`SELECT
+      `SELECT
          p.id,
          p.title,
          p.description,
@@ -1688,7 +1688,7 @@ app.get("/api/properties", async (req, res, next) => {
               END <= $4
          )
        ORDER BY p.created_at DESC
-       LIMIT 24\`,
+       LIMIT 24`,
       [location, propertyType, period, maxPrice]
     );
 
@@ -1697,12 +1697,12 @@ app.get("/api/properties", async (req, res, next) => {
 
     if (propertyIds.length) {
       const mediaResult = await pool.query(
-        \`SELECT DISTINCT ON (property_id)
+        `SELECT DISTINCT ON (property_id)
            property_id, media_url
          FROM public.property_media
          WHERE property_id = ANY($1::uuid[])
            AND media_type = 'image'
-         ORDER BY property_id, display_order ASC, created_at ASC\`,
+         ORDER BY property_id, display_order ASC, created_at ASC`,
         [propertyIds]
       );
 
