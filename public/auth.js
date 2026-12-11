@@ -384,7 +384,6 @@ function renderPasswordReset() {
           id="rc-reset-email"
           type="email"
           placeholder="Email address"
-          value="${currentEmail}"
           autocomplete="email"
           required
         >
@@ -430,6 +429,9 @@ function renderPasswordReset() {
       </button>
     </div>
   `);
+
+  // Set user-provided email as a DOM property, never inside an HTML string.
+  document.getElementById("rc-reset-email").value = currentEmail;
 
   document.getElementById("rc-reset-back")
     .addEventListener("click", () => renderAuth("signin"));
