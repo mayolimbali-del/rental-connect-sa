@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07172f">
+  <meta name="description" content="Private property conversations on RENTAL CONNECT SA. Connect with landlords and accommodation hosts.">
+  <title>Messages | RENTAL CONNECT SA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{--navy:#07172f;--navy2:#102b50;--gold:#d6ad55;--ink:#172238;--muted:#718096;--line:#e5e9ef;--paper:#f4f6f9;--white:#fff}
+    *{box-sizing:border-box}body{margin:0;background:var(--paper);font-family:"DM Sans",Arial,sans-serif;color:var(--ink)}a{color:inherit;text-decoration:none}button,input{font:inherit}
+    header{height:72px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center}.wrap{width:min(1200px,94%);margin:auto}.nav{display:flex;align-items:center;justify-content:space-between;gap:15px}.brand{font:800 20px Manrope;color:var(--navy)}.brand b{color:var(--gold)}.navlinks{display:flex;gap:20px;align-items:center;font-size:13px;font-weight:700;color:#43516a}
+    .page{padding:32px 0 48px}.heading{margin-bottom:20px}.eyebrow{font-size:10px;font-weight:800;letter-spacing:2px;color:#a17b2e}.heading h1{font:800 30px Manrope;color:var(--navy);margin:7px 0}.heading p{color:var(--muted);font-size:13px;margin:0}
+    .messenger{height:min(690px,calc(100vh - 190px));min-height:480px;display:grid;grid-template-columns:330px 1fr;background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 15px 45px rgba(9,25,48,.07)}
+    .inbox{border-right:1px solid var(--line);display:flex;flex-direction:column;min-width:0}.inbox-head{padding:20px;border-bottom:1px solid var(--line)}.inbox-head h2{font:700 17px Manrope;color:var(--navy);margin:0 0 5px}.inbox-head p{margin:0;font-size:11px;color:var(--muted)}.conversation-list{overflow:auto;flex:1}.conversation{width:100%;display:block;text-align:left;border:0;border-bottom:1px solid #edf0f4;background:#fff;padding:16px 18px;cursor:pointer}.conversation:hover,.conversation.active{background:#f7f8fa}.conversation.active{border-left:3px solid var(--gold);padding-left:15px}.conversation-top{display:flex;justify-content:space-between;gap:8px}.conversation strong{font-size:13px;color:var(--navy)}.conversation time{font-size:10px;color:#8a96a8;white-space:nowrap}.conversation small{display:block;color:#768398;font-size:11px;margin-top:4px}.unread{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;background:var(--gold);border-radius:20px;font-size:10px;font-weight:800;color:var(--navy);margin-left:5px}
+    .chat{display:flex;flex-direction:column;min-width:0}.chat-head{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}.chat-head strong{font:700 15px Manrope;color:var(--navy)}.chat-head small{display:block;color:var(--muted);font-size:11px;margin-top:4px}.chat-body{padding:22px;overflow:auto;flex:1;background:linear-gradient(#fbfcfd,#f7f9fb)}.bubble-row{display:flex;margin:10px 0}.bubble-row.mine{justify-content:flex-end}.bubble{max-width:min(76%,520px);padding:11px 14px;border-radius:14px 14px 14px 4px;background:#fff;border:1px solid var(--line);box-shadow:0 2px 6px rgba(0,0,0,.025)}.mine .bubble{background:var(--navy2);color:#fff;border-color:var(--navy2);border-radius:14px 14px 4px 14px}.bubble p{margin:0;font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}.bubble time{display:block;margin-top:6px;font-size:9px;opacity:.65;text-align:right}.composer{padding:15px 18px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:flex-end}.composer textarea{resize:none;min-height:46px;max-height:130px;flex:1;border:1px solid #dce2ea;border-radius:10px;padding:12px;font:13px "DM Sans";outline-color:var(--gold)}.send{height:46px;padding:0 20px;border:0;border-radius:9px;background:var(--navy);color:#fff;font-size:12px;font-weight:800;cursor:pointer}.send:disabled{opacity:.5;cursor:not-allowed}.status{padding:10px 18px;color:#9b7426;font-size:11px;min-height:30px}.empty{margin:auto;text-align:center;padding:35px;color:var(--muted);max-width:420px}.empty .icon{font-size:34px;color:var(--gold)}.empty h3{font:700 18px Manrope;color:var(--navy);margin:10px 0}.empty p{font-size:12px;line-height:1.7}.primary{display:inline-block;background:var(--navy);color:#fff;border-radius:8px;padding:12px 17px;font-size:12px;font-weight:800}
+    @media(max-width:720px){.page{padding-top:22px}.messenger{height:calc(100vh - 170px);min-height:500px;grid-template-columns:1fr}.inbox{border-right:0}.chat{display:none}.messenger.chat-open .inbox{display:none}.messenger.chat-open .chat{display:flex}.navlinks{gap:10px;font-size:11px}.brand{font-size:17px}.heading h1{font-size:26px}}
+  </style>
+</head>
+<body>
+  <header><div class="wrap nav">
+    <a href="/" class="brand">RENTAL <b>CONNECT</b> SA</a>
+    <div class="navlinks"><a href="/">Explore properties</a><a href="/landlord-dashboard.html">Landlord dashboard</a><a href="#account" class="nav-button">Sign in</a></div>
+  </div></header>
+  <main class="wrap page" id="account">
+    <div class="heading"><div class="eyebrow">PRIVATE PROPERTY CONVERSATIONS</div><h1>Your messages</h1><p>Ask questions, speak directly with property owners and keep every conversation connected to its listing.</p></div>
+    <section class="messenger" id="messenger">
+      <aside class="inbox"><div class="inbox-head"><h2>Conversations</h2><p>Your tenant and landlord messages</p></div><div class="conversation-list" id="conversationList"><div class="empty"><p>Loading your conversations…</p></div></div></aside>
+      <section class="chat"><div class="chat-head"><div><strong id="chatTitle">Choose a conversation</strong><small id="chatSubtitle">Your messages will appear here.</small></div><button id="backToInbox" class="send" type="button" style="display:none">← Inbox</button></div>
+        <div class="chat-body" id="chatBody"><div class="empty"><div class="icon">✉</div><h3>Good conversations start here</h3><p>Select a conversation to read messages, or explore a property and choose “Chat with owner”.</p><a href="/" class="primary">Explore properties</a></div></div>
+        <div class="status" id="messageStatus" role="status" aria-live="polite"></div>
+        <form class="composer" id="messageForm"><textarea id="messageInput" maxlength="4000" rows="1" placeholder="Write your message…" aria-label="Write your message" disabled></textarea><button class="send" id="sendButton" type="submit" disabled>Send</button></form>
+      </section>
+    </section>
+  </main>
+  <script type="module" src="/auth.js"></script>
+  <script type="module" src="/messaging.js"></script>
+</body>
+</html>
