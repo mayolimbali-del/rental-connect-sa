@@ -10,14 +10,14 @@
 </style></head>
 <body>
 <header class="top"><div class="brand"><img src="/app-icon.svg" alt="">RENTAL CONNECT SA <span style="color:var(--gold)">ADMIN</span></div><div><a href="/">View website</a> <button id="signout" class="signout">Sign out</button></div></header>
-<main class="wrap" id="app">
+<main class="wrap" id="app"><section class="panel" id="adminGate" style="max-width:520px;margin:35px auto"><h2>Administrator sign-in</h2><p>Enter your private administrator access code. Your administrator account must also be signed in.</p><form id="adminCodeForm"><input id="adminCode" type="password" autocomplete="off" placeholder="Administrator access code" required style="width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;margin:10px 0"><button class="action primary" type="submit">VERIFY ADMIN CODE</button></form></section>
 <section class="welcome"><h1>Platform control centre</h1><p>Manage members and review property listings across RENTAL CONNECT SA.</p></section>
 <div id="message" role="status">Checking administrator access…</div>
 <section id="dashboard" class="hidden">
 <div class="stats" id="stats"></div>
-<nav class="tabs"><button class="active" data-tab="users">Members</button><button data-tab="properties">Property listings</button></nav>
+<nav class="tabs"><button class="active" data-tab="users">Members</button><button data-tab="applications">Landlord applications</button><button data-tab="properties">Property listings</button></nav>
 <section class="panel" id="usersPanel"><h2>Member accounts</h2><div class="toolbar"><input id="userSearch" placeholder="Search name, email or role"></div><div class="table-wrap"><table><thead><tr><th>Member</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody id="usersRows"></tbody></table></div></section>
-<section class="panel hidden" id="propertiesPanel"><h2>Property listings</h2><div class="toolbar"><input id="propertySearch" placeholder="Search title, area or landlord"></div><div class="table-wrap"><table><thead><tr><th>Property</th><th>Landlord</th><th>Location</th><th>Status</th><th>Moderate</th></tr></thead><tbody id="propertyRows"></tbody></table></div></section>
+<section class="panel hidden" id="applicationsPanel"><h2>Landlord applications awaiting review</h2><div class="table-wrap"><table><thead><tr><th>Applicant</th><th>Email</th><th>Account type</th><th>Business</th><th>Submitted</th><th>Decision</th></tr></thead><tbody id="applicationsRows"></tbody></table></div></section><section class="panel hidden" id="propertiesPanel"><h2>Property listings</h2><div class="toolbar"><input id="propertySearch" placeholder="Search title, area or landlord"></div><div class="table-wrap"><table><thead><tr><th>Property</th><th>Landlord</th><th>Location</th><th>Status</th><th>Moderate</th></tr></thead><tbody id="propertyRows"></tbody></table></div></section>
 <div class="notice">Administrator controls are limited to account status and listing moderation in this first version. Financial data, payments and private tenant messages are not exposed here.</div>
 </section></main>
 <script type="module" src="/admin.js"></script></body></html>
