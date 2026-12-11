@@ -12,6 +12,7 @@ module.exports = defineConfig({
     rollupOptions: {
       input: {
         main: path.resolve(__dirname, "public/index.html"),
+        property: path.resolve(__dirname, "public/property.html"),
         landlordDashboard: path.resolve(
           __dirname,
           "public/landlord-dashboard.html"
