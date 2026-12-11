@@ -2305,11 +2305,35 @@ await loadDashboardSummary();
   if (page === "properties") loadProperties();
 
   if (info && page !== "properties" && page !== "add-property" && page !== "profile") {
-    selectedSection.innerHTML = `
-      <div class="section-heading"><div><h2>${info.heading}</h2><p>\${info.description}</p></div>\${page === "enquiries" ? '<a class="gold-button" href="/messages.html">OPEN SECURE MESSAGES</a>' : '<span class="feature-status">FEATURE IN DEVELOPMENT</span>'}</div>
-      <div class="panel empty-state"><div class="empty-icon">${info.icon}</div><h3>${info.heading}</h3><p>\${page === "enquiries" ? "Your secure messaging inbox is ready. Open it to read and reply to people who contact you about your properties." : "This section is part of your RENTAL CONNECT SA landlord management system. We will connect it to your database and make its functions operational during the development stages."}</p>${page === "enquiries" ? '<span class="feature-status">SECURE MESSAGING AVAILABLE</span>' : '<span class="feature-status">DATABASE CONNECTION COMING NEXT</span>'}</div>
-      <div class="panel"><h3>Planned features</h3><div class="feature-list">${info.features.map(feature => `<div>✓ &nbsp; ${feature}</div>`).join("")}</div></div>
-    `;
+    if (page === "enquiries") {
+      selectedSection.innerHTML = `
+        <div class="section-heading">
+          <div><h2>${info.heading}</h2><p>${info.description}</p></div>
+          <a class="gold-button" href="/messages.html">OPEN SECURE MESSAGES</a>
+        </div>
+        <div class="panel empty-state">
+          <div class="empty-icon">${info.icon}</div>
+          <h3>Your property conversations, all in one place</h3>
+          <p>Read enquiries from people interested in your listings, answer questions and keep each conversation connected to the property.</p>
+          <a class="gold-button" href="/messages.html">GO TO MY INBOX</a>
+          <p class="feature-status">PRIVATE OWNER–TENANT MESSAGING</p>
+        </div>
+        <div class="panel">
+          <h3>Keep your response time strong</h3>
+          <div class="feature-list">
+            <div>✓ &nbsp; Reply to prospective tenants and guests</div>
+            <div>✓ &nbsp; See the property linked to each conversation</div>
+            <div>✓ &nbsp; Check unread messages from your dashboard</div>
+          </div>
+        </div>
+      `;
+    } else {
+      selectedSection.innerHTML = `
+        <div class="section-heading"><div><h2>${info.heading}</h2><p>${info.description}</p></div><span class="feature-status">FEATURE IN DEVELOPMENT</span></div>
+        <div class="panel empty-state"><div class="empty-icon">${info.icon}</div><h3>${info.heading}</h3><p>This section is part of your RENTAL CONNECT SA landlord management system. Its database functions are being built and tested before they are made available.</p><span class="feature-status">COMING IN A FUTURE UPDATE</span></div>
+        <div class="panel"><h3>Planned features</h3><div class="feature-list">${info.features.map(feature => `<div>✓ &nbsp; ${feature}</div>`).join("")}</div></div>
+      `;
+    }
   }
 
   document.getElementById("sidebar").classList.remove("open");
