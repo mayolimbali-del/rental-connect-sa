@@ -72,6 +72,19 @@ function renderConversations(conversations) {
   });
 }
 
+let refreshHandle = null;
+
+async function refreshConversations() {
+  if (document.visibilityState !== "visible") return;
+  try {
+    const token = await getToken();
+    const inbox = await api("/api/conversations", token);
+    renderConversations(inbox.conversations || []);
+  } catch (error) {
+    status.textContent = error.message || "Could not refresh your conversations.";
+  }
+}
+
 async function init() {
   try {
     const token = await getToken();
@@ -83,6 +96,8 @@ async function init() {
     if (name) firstName.textContent = ", " + name.split(/\s+/)[0];
     renderConversations(inbox.conversations || []);
     status.textContent = "Your dashboard is up to date.";
+    if (refreshHandle) clearInterval(refreshHandle);
+    refreshHandle = setInterval(refreshConversations, 20000);
   } catch (error) {
     status.textContent = error.message || "Could not load your dashboard.";
     if (/sign in|authentication|token/i.test(error.message || "")) {
