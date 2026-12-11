@@ -3,6 +3,14 @@ import { createAuthClient } from "@neon/auth";
 const authUrl = import.meta.env.VITE_NEON_AUTH_URL;
 const auth = authUrl ? createAuthClient(authUrl) : null;
 const listingGrid = document.getElementById("listingGrid");
+const notice = document.getElementById("marketplaceNotice");
+
+function showNotice(message) {
+  if (!notice) return;
+  notice.textContent = message;
+  notice.hidden = false;
+  notice.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
 
 async function tokenForMessaging() {
   if (!auth) throw new Error("Sign-in is not available right now.");
@@ -43,11 +51,9 @@ listingGrid?.addEventListener("click", async event => {
   } catch (error) {
     button.disabled = false;
     button.textContent = originalText;
-    if (/sign in|account setup|authentication/i.test(error.message)) {
+    showNotice(error.message || "We could not open this conversation. Please try again.");
+    if (/sign in|authentication/i.test(error.message)) {
       document.getElementById("accountBtn")?.click();
-      window.alert(error.message);
-    } else {
-      window.alert(error.message || "Please try again.");
     }
   }
 });
