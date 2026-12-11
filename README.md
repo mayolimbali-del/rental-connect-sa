@@ -29,18 +29,19 @@ The marketplace serves three audiences equally:
 
 Never commit `.env`, access tokens, database connection strings or storage credentials.
 
-## Database migration: property messaging
+## Database migrations
 
-Before enabling messaging in a deployed environment:
+For a brand-new, empty preview database, run these scripts in order from the Neon SQL Editor:
 
-1. Open the Neon SQL Editor for the correct RENTAL CONNECT SA database.
-2. Review and run `migrations/001_property_messaging.sql`.
-3. Confirm the `conversations` and `messages` tables and indexes were created successfully.
-4. Deploy the matching application branch.
-5. Test with two separate accounts: one landlord who owns a published listing and one tenant account.
-6. Confirm that each participant can read and send messages, while a third account cannot access the conversation.
+1. `migrations/000_initial_preview_schema.sql` — creates the application tables for users, landlord profiles, properties, property media, enquiries and viewing requests. It does not copy production users or listings.
+2. `migrations/001_property_messaging.sql` — creates private property-linked conversations and messages.
+3. Confirm the tables and indexes exist before connecting the preview service.
 
-The migration preserves existing users and property listings. It creates the message tables and indexes only. It does not create payment, booking or identity-verification workflows.
+Important: `000_initial_preview_schema.sql` is intended for a new, empty preview database. Do not run it against the live production database. The messaging migration expects the existing `public.users` and `public.properties` tables. Apply migrations only to the intended database and review the selected Neon project before running SQL.
+
+After the migrations, test with separate preview accounts: one landlord who owns a published listing and one tenant account. Confirm that both participants can read and send messages, while a third account cannot access the conversation.
+
+These migrations create the baseline application and messaging tables. They do not create payment, booking or identity-verification workflows.
 
 ## Messaging behaviour
 
