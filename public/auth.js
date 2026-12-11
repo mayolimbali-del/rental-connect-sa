@@ -15,7 +15,7 @@ async function getAuthToken() {
 
 const result = await auth.token();
 
-console.log("Neon Auth token response:", result);
+// Never log authentication responses or bearer tokens.
 
 if (result.error) {
   throw new Error("Could not retrieve your authentication token.");
