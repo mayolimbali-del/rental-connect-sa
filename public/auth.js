@@ -652,8 +652,16 @@ async function updateAuthNavigation() {
     if (isSignedIn) {
       try {
         const token = await getAuthToken();
-        const accountResponse = await fetch("/api/account/me", {
-          headers: { Authorization: `Bearer ${token}` }
+        const accountResponse = await fetch("/api/account/ensure", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            full_name: session.user.name || session.user.full_name || session.user.displayName || currentFullName || "",
+            email: session.user.email || ""
+          })
         });
         if (accountResponse.ok) {
           const accountData = await accountResponse.json();
