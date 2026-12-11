@@ -18,7 +18,7 @@ const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 
 const app = express();
 
-const BUCKET = "rental-connect-media";
+const BUCKET = process.env.AWS_S3_BUCKET || "rental-connect-media";
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
 
 app.use(helmet({
