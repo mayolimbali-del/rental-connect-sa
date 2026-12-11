@@ -17,6 +17,7 @@ let token = null;
 let currentUserId = null;
 let activeConversation = null;
 let refreshHandle = null;
+let inboxRefreshHandle = null;
 
 async function getToken() {
   if (!auth) throw new Error("Authentication is not configured.");
@@ -148,6 +149,17 @@ async function openConversation(conversation) {
   history.replaceState({}, "", url);
 }
 
+async function refreshInbox() {
+  if (document.visibilityState !== "visible" || !token) return;
+  try {
+    const data = await api("/api/conversations");
+    window.rcConversations = data.conversations || [];
+    renderConversationList(window.rcConversations);
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
 async function loadInbox() {
   try {
     token = await getToken();
@@ -160,6 +172,8 @@ async function loadInbox() {
     const selected = window.rcConversations.find(item => item.id === requestedId) ||
       (activeConversation && window.rcConversations.find(item => item.id === activeConversation.id));
     if (selected) await openConversation(selected);
+    if (inboxRefreshHandle) clearInterval(inboxRefreshHandle);
+    inboxRefreshHandle = setInterval(refreshInbox, 20000);
   } catch (error) {
     showError(error.message);
   }
