@@ -20,6 +20,10 @@ module.exports = defineConfig({
         messages: path.resolve(
           __dirname,
           "public/messages.html"
+        ),
+        tenantDashboard: path.resolve(
+          __dirname,
+          "public/tenant-dashboard.html"
         )
       }
     }
