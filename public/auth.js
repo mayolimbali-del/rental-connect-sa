@@ -711,6 +711,7 @@ async function updateAuthNavigation() {
 
   const navButton = document.querySelector("a.nav-button");
   const messagesNav = document.getElementById("messagesNav");
+  const dashboardNav = document.getElementById("dashboardNav");
   const listPropertyBtn = document.getElementById("listPropertyBtn");
   const landlordJoinBtn = document.getElementById("landlordJoinBtn");
 
@@ -744,6 +745,11 @@ async function updateAuthNavigation() {
         navButton.href = "#signout";
       }
       if (messagesNav) messagesNav.hidden = false;
+      if (dashboardNav) {
+        dashboardNav.hidden = false;
+        dashboardNav.textContent = accountRole === "landlord" ? "Landlord dashboard" : "Tenant dashboard";
+        dashboardNav.href = accountRole === "landlord" ? "/landlord-dashboard.html" : "/tenant-dashboard.html";
+      }
 
       if (listPropertyBtn) {
         listPropertyBtn.textContent = accountRole === "landlord" ? "Go to Landlord Dashboard" : "My Tenant Dashboard";
@@ -760,6 +766,7 @@ async function updateAuthNavigation() {
         navButton.href = "#account";
       }
       if (messagesNav) messagesNav.hidden = true;
+      if (dashboardNav) dashboardNav.hidden = true;
 
       if (listPropertyBtn) {
         listPropertyBtn.textContent = "List Your Property";
