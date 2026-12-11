@@ -55,11 +55,11 @@ function renderConversations(conversations) {
     row.className = "conversation";
     const details = document.createElement("div");
     const name = document.createElement("strong");
-    name.textContent = safeText(conversation.other_participant?.full_name, "Property owner");
+    name.textContent = safeText(conversation.other_user_name, "Property owner");
     const property = document.createElement("small");
     property.textContent = safeText(conversation.property_title, "Property conversation");
     const preview = document.createElement("small");
-    preview.textContent = safeText(conversation.last_message?.body, "Open the conversation to send a message.");
+    preview.textContent = safeText(conversation.last_message, "Open the conversation to send a message.");
     details.append(name, property, preview);
     const link = document.createElement("a");
     link.className = "open-chat";
