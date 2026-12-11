@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#090909">
+  <meta name="theme-color" content="#07172f">
   <title>Landlord Dashboard | RENTAL CONNECT SA</title>
   <style>
     :root {
-      --gold:#d6ad55; --gold-light:#f0d48d; --black:#090909;
-      --sidebar:#101010; --panel:#151515; --panel-light:#1c1c1c;
-      --border:#292929; --white:#fff; --muted:#999; --green:#39b879;
+      --gold:#d6ad55; --gold-light:#f0d48d; --black:#f5f7fa;
+      --sidebar:#07172f; --panel:#ffffff; --panel-light:#102b50;
+      --border:#e5e9ef; --white:#172238; --muted:#66748a; --green:#168653;
     }
     *{box-sizing:border-box}
     body{margin:0;background:var(--black);color:var(--white);font-family:Arial,sans-serif}
@@ -127,6 +127,47 @@
       .profile-form-actions button{width:100%}
     }
     @media(max-width:360px){.stats-grid,.actions-grid{grid-template-columns:1fr}}
+
+    /* Unified, welcoming navy / gold / white dashboard theme */
+    body{background:#f5f7fa;color:#172238;font-family:"DM Sans",Arial,sans-serif}
+    .sidebar{background:#07172f;border-right-color:#193656}
+    .brand-name{color:#fff}.brand-subtitle,.nav-label{color:#aebdd0}
+    .nav-item{color:#d6dfeb;border-radius:9px}
+    .nav-item:hover{background:#173657;color:#fff}
+    .nav-item.active{background:#203b5b;color:#f0d48d;border-left-color:#d6ad55}
+    .main{background:#f5f7fa}
+    .topbar{background:#fff;border-bottom-color:#e5e9ef;color:#172238;box-shadow:0 3px 14px rgba(8,24,48,.04)}
+    .page-title{color:#07172f}
+    .signout{border-color:#d6ad55;color:#8b6824;border-radius:8px}
+    .signout:hover{background:#fff7e5}
+    .menu-toggle{color:#07172f}
+    .welcome{background:radial-gradient(circle at 90% 20%,rgba(214,173,85,.25),transparent 35%),linear-gradient(120deg,#07172f,#17385e);border:1px solid #244466;box-shadow:0 12px 32px rgba(8,24,48,.10)}
+    .welcome h1{color:#fff}.welcome p{color:#d6dfeb}
+    .section-heading h2,.panel h3{color:#07172f}
+    .section-heading p,.panel p{color:#66748a}
+    .stat-card,.action-card,.panel,.property-card{background:#fff;border:1px solid #e5e9ef;color:#172238;box-shadow:0 8px 24px rgba(8,24,48,.045)}
+    .stat-value{color:#102b50}.stat-label{color:#536176}.stat-note{color:#7b8798}
+    .action-card{border-radius:12px}.action-card:hover{border-color:#d6ad55;box-shadow:0 12px 28px rgba(8,24,48,.08)}
+    .action-card strong{color:#07172f}.action-card span:last-child{color:#66748a}
+    .gold-button{background:#d6ad55;color:#07172f;border-radius:8px}
+    .gold-button:hover{background:#e4c477}
+    .feature-status{color:#8b6824;border-color:#ead9ad;background:#fff8e8}
+    .feature-list div,.profile-detail{background:#f6f8fb;border:1px solid #e5e9ef;color:#43516a}
+    .profile-detail strong{color:#172238}
+    .profile-avatar-button,.profile-photo-preview{background:#fff7e5;color:#8b6824}
+    .profile-form .form-field label{color:#43516a}
+    .form-field input,.form-field select,.form-field textarea{background:#fff;color:#172238;border-color:#dce2ea;border-radius:8px}
+    .form-field input[readonly]{background:#f1f4f8;color:#66748a}
+    .field-help,.profile-help{color:#718096}
+    .secondary-button{background:#fff;color:#102b50;border-color:#dce2ea;border-radius:8px}
+    .secondary-button:hover{border-color:#d6ad55;background:#fffaf0}
+    .danger-button{border-radius:8px}
+    .readonly-note{background:#fff8e8;border-color:#ead9ad;color:#765b22}
+    .property-card h3{color:#102b50}.property-card p{color:#536176}
+    #error{background:#fff;color:#172238;border-color:#d6ad55}
+    #error h2{color:#07172f}
+    #loading{color:#8b6824}
+    @media(max-width:700px){.mobile-overlay.show{background:rgba(7,23,47,.48)}}
   </style>
 </head>
 <body>
