@@ -2059,6 +2059,13 @@ app.patch("/api/admin/properties/:id/status", requireAuth, requireAdmin, async (
   } catch (error) { next(error); }
 });
 
+app.get("/api/admin/landlord-applications", requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const result = await pool.query("SELECT u.id, u.full_name, u.email, u.created_at, lp.account_type, lp.business_name, lp.verification_status FROM public.users u INNER JOIN public.landlord_profiles lp ON lp.user_id = u.id WHERE u.role = 'landlord' AND u.account_status = 'active' AND lp.verification_status IN ('pending', 'unverified') ORDER BY u.created_at ASC LIMIT 100");
+    return res.json({ success: true, applications: result.rows });
+  } catch (error) { next(error); }
+});
+
 app.patch("/api/admin/landlord-applications/:id/status", requireAuth, requireAdmin, async (req, res, next) => {
   try {
     if (!isValidUuid(req.params.id)) return res.status(400).json({ success: false, message: "Invalid landlord account ID." });
