@@ -1805,7 +1805,7 @@ app.post("/api/account/ensure", requireAuth, async (req, res, next) => {
       ? req.body.account_type
       : "individual";
 
-    if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return res.status(400).json({ success: false, message: "A valid email address is required." });
     }
 
