@@ -622,6 +622,44 @@ app.get(
   }
 );
 
+// List enquiries for properties owned by the signed-in landlord.
+app.get("/api/landlord/enquiries", requireAuth, requireLandlord, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT e.id, e.property_id, e.tenant_id, e.message, e.status, e.created_at,
+              p.title AS property_title, p.city AS property_city,
+              u.full_name AS tenant_name, u.email AS tenant_email, u.phone AS tenant_phone
+       FROM public.enquiries e
+       INNER JOIN public.properties p ON p.id = e.property_id
+       INNER JOIN public.users u ON u.id = e.tenant_id
+       WHERE p.landlord_id = $1
+       ORDER BY e.created_at DESC
+       LIMIT 200`,
+      [req.landlord.user_id]
+    );
+    res.json({ success: true, enquiries: result.rows });
+  } catch (error) { next(error); }
+});
+
+// List viewing requests for properties owned by the signed-in landlord.
+app.get("/api/landlord/viewing-requests", requireAuth, requireLandlord, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT v.id, v.property_id, v.tenant_id, v.requested_at, v.message, v.status, v.created_at,
+              p.title AS property_title, p.city AS property_city,
+              u.full_name AS tenant_name, u.email AS tenant_email, u.phone AS tenant_phone
+       FROM public.viewing_requests v
+       INNER JOIN public.properties p ON p.id = v.property_id
+       INNER JOIN public.users u ON u.id = v.tenant_id
+       WHERE p.landlord_id = $1
+       ORDER BY v.requested_at ASC, v.created_at DESC
+       LIMIT 200`,
+      [req.landlord.user_id]
+    );
+    res.json({ success: true, viewing_requests: result.rows });
+  } catch (error) { next(error); }
+});
+
 // Update the signed-in landlord's editable profile details
 app.put(
   "/api/landlord/profile",
