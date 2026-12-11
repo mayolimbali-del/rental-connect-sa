@@ -151,6 +151,8 @@ async function requireAuth(req, res, next) {
     }
 
     req.authUserId = payload.sub;
+    req.authEmail = typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
+    req.authName = typeof payload.name === "string" ? payload.name.trim() : "";
     next();
 
   } catch (error) {
@@ -1730,8 +1732,8 @@ app.post("/api/account/ensure", requireAuth, async (req, res, next) => {
     const fullName = typeof req.body.full_name === "string"
       ? req.body.full_name.trim().slice(0, 120)
       : "";
-    const email = typeof req.body.email === "string"
-      ? req.body.email.trim().toLowerCase().slice(0, 254)
+    const email = typeof req.authEmail === "string"
+      ? req.authEmail.trim().toLowerCase().slice(0, 254)
       : "";
 
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -1750,6 +1752,11 @@ app.post("/api/account/ensure", requireAuth, async (req, res, next) => {
        FOR UPDATE`,
       [req.authUserId]
     );
+
+    if (account.rows.length > 0 && account.rows[0].account_status !== "active") {
+      await client.query("ROLLBACK");
+      return res.status(403).json({ success: false, message: "This account is not active. Please contact support." });
+    }
 
     if (account.rows.length === 0) {
       if (!fullName) {
