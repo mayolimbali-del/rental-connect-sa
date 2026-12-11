@@ -36,7 +36,9 @@ return token;
 }
 let currentMode = "signin";
 let currentEmail = "";
-let currentFullName = "";\nlet requestedAccountRole = "tenant";\nlet requestedLandlordType = "individual";
+let currentFullName = "";
+let requestedAccountRole = "tenant";
+let requestedLandlordType = "individual";
 let pendingPassword = "";
 
 const styles = `
