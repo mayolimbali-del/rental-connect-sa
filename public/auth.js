@@ -680,13 +680,13 @@ async function updateAuthNavigation() {
       if (messagesNav) messagesNav.hidden = false;
 
       if (listPropertyBtn) {
-        listPropertyBtn.textContent = accountRole === "landlord" ? "Go to Landlord Dashboard" : "Explore Properties";
-        listPropertyBtn.href = accountRole === "landlord" ? "/landlord-dashboard.html" : "/";
+        listPropertyBtn.textContent = accountRole === "landlord" ? "Go to Landlord Dashboard" : "My Tenant Dashboard";
+        listPropertyBtn.href = accountRole === "landlord" ? "/landlord-dashboard.html" : "/tenant-dashboard.html";
       }
 
       if (landlordJoinBtn) {
-        landlordJoinBtn.textContent = accountRole === "landlord" ? "Go to Landlord Dashboard" : "My Messages";
-        landlordJoinBtn.href = accountRole === "landlord" ? "/landlord-dashboard.html" : "/messages.html";
+        landlordJoinBtn.textContent = accountRole === "landlord" ? "Go to Landlord Dashboard" : "My Tenant Dashboard";
+        landlordJoinBtn.href = accountRole === "landlord" ? "/landlord-dashboard.html" : "/tenant-dashboard.html";
       }
     } else {
       if (navButton) {
