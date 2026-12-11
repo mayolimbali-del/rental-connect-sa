@@ -660,6 +660,44 @@ app.get("/api/landlord/viewing-requests", requireAuth, requireLandlord, async (r
   } catch (error) { next(error); }
 });
 
+// Update an enquiry belonging to one of the signed-in landlord's properties.
+app.patch("/api/landlord/enquiries/:id/status", requireAuth, requireLandlord, async (req, res, next) => {
+  const { id } = req.params;
+  const status = typeof req.body.status === "string" ? req.body.status.trim().toLowerCase() : "";
+  if (!isValidUuid(id)) return res.status(400).json({ success: false, message: "Invalid enquiry ID." });
+  if (!["replied", "closed"].includes(status)) return res.status(400).json({ success: false, message: "Choose a valid enquiry status." });
+  try {
+    const result = await pool.query(
+      `UPDATE public.enquiries e SET status = $1
+       FROM public.properties p
+       WHERE e.id = $2 AND p.id = e.property_id AND p.landlord_id = $3
+       RETURNING e.id, e.status`,
+      [status, id, req.landlord.user_id]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: "Enquiry not found for your properties." });
+    res.json({ success: true, message: "Enquiry status updated.", enquiry: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+// Update a viewing request belonging to one of the signed-in landlord's properties.
+app.patch("/api/landlord/viewing-requests/:id/status", requireAuth, requireLandlord, async (req, res, next) => {
+  const { id } = req.params;
+  const status = typeof req.body.status === "string" ? req.body.status.trim().toLowerCase() : "";
+  if (!isValidUuid(id)) return res.status(400).json({ success: false, message: "Invalid viewing request ID." });
+  if (!["accepted", "declined", "completed", "cancelled"].includes(status)) return res.status(400).json({ success: false, message: "Choose a valid viewing request status." });
+  try {
+    const result = await pool.query(
+      `UPDATE public.viewing_requests v SET status = $1
+       FROM public.properties p
+       WHERE v.id = $2 AND p.id = v.property_id AND p.landlord_id = $3
+       RETURNING v.id, v.status`,
+      [status, id, req.landlord.user_id]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: "Viewing request not found for your properties." });
+    res.json({ success: true, message: "Viewing request status updated.", viewing_request: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
 // Update the signed-in landlord's editable profile details
 app.put(
   "/api/landlord/profile",
