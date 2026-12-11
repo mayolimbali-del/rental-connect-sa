@@ -189,6 +189,14 @@ async function getActiveAppUser(authUserId) {
 // Require a verified administrator account.
 async function requireAdmin(req, res, next) {
   try {
+    const configuredCode = process.env.ADMIN_ACCESS_CODE || "";
+    const suppliedCode = typeof req.headers["x-admin-access-code"] === "string" ? req.headers["x-admin-access-code"] : "";
+    const suppliedBuffer = Buffer.from(suppliedCode);
+    const configuredBuffer = Buffer.from(configuredCode);
+    if (!configuredCode) return res.status(503).json({ success: false, message: "Administrator access code has not been configured on the preview service." });
+    if (suppliedBuffer.length !== configuredBuffer.length || !crypto.timingSafeEqual(suppliedBuffer, configuredBuffer)) {
+      return res.status(403).json({ success: false, message: "The administrator access code is incorrect." });
+    }
     const result = await pool.query(
       `SELECT id, full_name, email, role, account_status
        FROM public.users
@@ -228,6 +236,7 @@ async function requireLandlord(req, res, next) {
       WHERE u.auth_user_id = $1
         AND u.role = 'landlord'
         AND u.account_status = 'active'
+        AND lp.verification_status = 'verified'
       LIMIT 1`,
       [req.authUserId]
     );
@@ -235,7 +244,7 @@ async function requireLandlord(req, res, next) {
     if (result.rows.length === 0) {
       return res.status(403).json({
         success: false,
-        message: "You do not have an active landlord account."
+        message: "Your landlord application is awaiting administrator approval, or your landlord access is not active."
       });
     }
 
@@ -1965,7 +1974,7 @@ app.post("/api/account/ensure", requireAuth, async (req, res, next) => {
     if (account.rows[0].role === "landlord") {
       await client.query(
         `INSERT INTO public.landlord_profiles (user_id, account_type, verification_status)
-         VALUES ($1, $2, 'unverified')
+         VALUES ($1, $2, 'pending')
          ON CONFLICT (user_id) DO NOTHING`,
         [account.rows[0].id, requestedAccountType]
       );
@@ -2047,6 +2056,22 @@ app.patch("/api/admin/properties/:id/status", requireAuth, requireAdmin, async (
     );
     if (!result.rows.length) return res.status(404).json({ success:false, message:"Property not found." });
     res.json({ success:true, property:result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+app.patch("/api/admin/landlord-applications/:id/status", requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    if (!isValidUuid(req.params.id)) return res.status(400).json({ success: false, message: "Invalid landlord account ID." });
+    const status = req.body.status;
+    if (!["approved", "rejected"].includes(status)) return res.status(400).json({ success: false, message: "Choose approve or reject." });
+    const result = await pool.query(
+      `UPDATE public.landlord_profiles lp SET verification_status = $1
+       FROM public.users u WHERE lp.user_id = u.id AND u.id = $2 AND u.role = 'landlord'
+       RETURNING lp.user_id, lp.verification_status`,
+      [status === "approved" ? "verified" : "rejected", req.params.id]
+    );
+    if (!result.rows.length) return res.status(404).json({ success: false, message: "Landlord application not found." });
+    return res.json({ success: true, application: result.rows[0] });
   } catch (error) { next(error); }
 });
 
