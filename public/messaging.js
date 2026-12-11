@@ -145,7 +145,9 @@ async function openConversation(conversation) {
   renderConversationList(window.rcConversations || []);
   await loadMessages();
   if (refreshHandle) clearInterval(refreshHandle);
-  refreshHandle = setInterval(() => loadMessages(true), 6000);
+  refreshHandle = setInterval(() => {
+    if (document.visibilityState === "visible") loadMessages(true);
+  }, 6000);
   const url = new URL(window.location.href);
   url.searchParams.set("conversation", conversation.id);
   history.replaceState({}, "", url);
@@ -217,5 +219,18 @@ backButton.addEventListener("click", () => {
   backButton.style.display = "none";
 });
 
-window.addEventListener("focus", loadInbox);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    loadInbox();
+  } else {
+    if (refreshHandle) {
+      clearInterval(refreshHandle);
+      refreshHandle = null;
+    }
+  }
+});
+
+window.addEventListener("focus", () => {
+  if (document.visibilityState === "visible") loadInbox();
+});
 loadInbox();
