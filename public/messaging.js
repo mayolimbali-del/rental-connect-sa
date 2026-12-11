@@ -30,6 +30,8 @@ async function getToken() {
 }
 
 async function api(url, options = {}) {
+  // Ask Neon Auth for the current session token before each request so long-open inboxes can recover from token refreshes.
+  token = await getToken();
   const response = await fetch(url, {
     ...options,
     headers: {
