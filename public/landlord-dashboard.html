@@ -1375,8 +1375,31 @@ async function loadDashboardSummary() {
             <p><strong>Phone:</strong> ${escapeHTML(item.tenant_phone || "Not provided")}</p>
             ${item.message ? `<p><strong>Message:</strong> ${escapeHTML(item.message)}</p>` : ""}
             <p class="feature-status">Received ${escapeHTML(received)}</p>
+            <div class="profile-form-actions">
+              ${item.status === "pending" ? `<button class="gold-button" type="button" data-viewing-status="accepted" data-id="${escapeHTML(item.id)}">ACCEPT</button><button class="danger-button" type="button" data-viewing-status="declined" data-id="${escapeHTML(item.id)}">DECLINE</button>` : ""}
+              ${item.status === "accepted" ? `<button class="secondary-button" type="button" data-viewing-status="completed" data-id="${escapeHTML(item.id)}">MARK COMPLETED</button><button class="danger-button" type="button" data-viewing-status="cancelled" data-id="${escapeHTML(item.id)}">CANCEL</button>` : ""}
+            </div>
           </article>`;
         }).join("");
+        panel.querySelectorAll("button[data-viewing-status]").forEach(button => {
+          button.addEventListener("click", async () => {
+            const nextStatus = button.dataset.viewingStatus;
+            const requestId = button.dataset.id;
+            if (!window.confirm(`Change this viewing request to "${nextStatus}"?`)) return;
+            button.disabled = true;
+            try {
+              await propertyAPI(`/api/landlord/viewing-requests/${encodeURIComponent(requestId)}/status`, {
+                method: "PATCH",
+                body: JSON.stringify({ status: nextStatus })
+              });
+              await loadViewingRequests();
+              await loadDashboardSummary();
+            } catch (error) {
+              alert(error.message || "Could not update this viewing request.");
+              button.disabled = false;
+            }
+          });
+        });
       } catch (error) {
         panel.innerHTML = `<div class="empty-state"><h3>Could not load viewing requests</h3><p>${escapeHTML(error.message)}</p><button class="secondary-button" id="retryViewingRequests" type="button">TRY AGAIN</button></div>`;
         document.getElementById("retryViewingRequests")?.addEventListener("click", loadViewingRequests);
