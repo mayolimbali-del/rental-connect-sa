@@ -1744,7 +1744,42 @@ app.get("/api/properties", async (req, res, next) => {
   }
 });
 
-    // Return the signed-in member's application profile.
+    // Public property detail lookup. Only published listings are exposed.
+app.get("/api/properties/:id", async (req, res, next) => {
+  try {
+    if (!isValidUuid(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid property ID." });
+    }
+    const result = await pool.query(
+      `SELECT p.id, p.title, p.description, p.property_type,
+              p.monthly_rent, p.weekly_rate, p.nightly_rate,
+              p.bedrooms, p.bathrooms, p.parking_spaces,
+              p.suburb, p.city, p.province, p.max_guests,
+              p.meal_options, p.created_at
+       FROM public.properties p
+       WHERE p.id = $1
+         AND LOWER(COALESCE(p.listing_status, '')) = 'published'
+       LIMIT 1`,
+      [req.params.id]
+    );
+    if (!result.rows.length) {
+      return res.status(404).json({ success: false, message: "This property is not available." });
+    }
+    const property = result.rows[0];
+    const media = await pool.query(
+      `SELECT media_url FROM public.property_media
+       WHERE property_id = $1 AND media_type = 'image'
+       ORDER BY display_order ASC, created_at ASC LIMIT 12`,
+      [property.id]
+    );
+    const photos = await Promise.all(media.rows.map(item => createPhotoUrl(item.media_url)));
+    return res.json({ success: true, property: { ...property, photos, photo_url: photos[0] || null }, currency: "ZAR" });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Return the signed-in member's application profile.
 app.get("/api/account/me", requireAuth, async (req, res, next) => {
   try {
     const user = await getActiveAppUser(req.authUserId);
