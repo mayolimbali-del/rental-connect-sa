@@ -410,26 +410,23 @@ const mealOptions = Array.isArray(body.meal_options)
     return { error: "Please enter valid prices greater than zero." };
   }
 
-  if (isAccommodation) {
-    if (
-      rentalPrice === null &&
-      nightlyRate === null &&
-      weeklyRate === null
-    ) {
-      return {
-        error: "Please enter at least one price: nightly, weekly or monthly."
-      };
-    }
-  } else if (
-    rentalPrice === null ||
-    !Number.isFinite(rentalPrice) ||
-    rentalPrice <= 0
-  ) {
+  const selectedPrices = [
+    rentalPrice,
+    weeklyRate,
+    nightlyRate
+  ].filter(price => price !== null);
+
+  if (selectedPrices.length === 0) {
     return {
-      error: "Please enter a valid monthly rental price greater than zero."
+      error: "Please enter a monthly, weekly or nightly price."
     };
   }
 
+  if (selectedPrices.length > 1) {
+    return {
+      error: "Please select only one price period: monthly, weekly or nightly."
+    };
+  }
   if (!Number.isFinite(deposit) || deposit < 0) {
     return { error: "Please enter a valid deposit amount." };
   }
