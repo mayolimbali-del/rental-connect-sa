@@ -647,6 +647,22 @@ async function updateAuthNavigation() {
     const sessionResult = await auth.getSession();
     const session = sessionResult?.data ?? sessionResult;
     const isSignedIn = Boolean(session?.user);
+    let accountRole = "";
+
+    if (isSignedIn) {
+      try {
+        const token = await getAuthToken();
+        const accountResponse = await fetch("/api/account/me", {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (accountResponse.ok) {
+          const accountData = await accountResponse.json();
+          accountRole = accountData.account?.role || "";
+        }
+      } catch (accountError) {
+        console.warn("Could not load account role for navigation:", accountError.message);
+      }
+    }
 
     if (isSignedIn) {
       if (navButton) {
@@ -656,13 +672,13 @@ async function updateAuthNavigation() {
       if (messagesNav) messagesNav.hidden = false;
 
       if (listPropertyBtn) {
-        listPropertyBtn.textContent = "Go to Landlord Dashboard";
-        listPropertyBtn.href = "/landlord-dashboard.html";
+        listPropertyBtn.textContent = accountRole === "landlord" ? "Go to Landlord Dashboard" : "Explore Properties";
+        listPropertyBtn.href = accountRole === "landlord" ? "/landlord-dashboard.html" : "/";
       }
 
       if (landlordJoinBtn) {
-        landlordJoinBtn.textContent = "Go to Landlord Dashboard";
-        landlordJoinBtn.href = "/landlord-dashboard.html";
+        landlordJoinBtn.textContent = accountRole === "landlord" ? "Go to Landlord Dashboard" : "My Messages";
+        landlordJoinBtn.href = accountRole === "landlord" ? "/landlord-dashboard.html" : "/messages.html";
       }
     } else {
       if (navButton) {
