@@ -574,33 +574,32 @@ async function handleSubmit(event) {
 
         try {
           const token = await getAuthToken();
-
-          const response = await fetch("/api/landlord/me", {
-            method: "GET",
+          const accountResponse = await fetch("/api/account/ensure", {
+            method: "POST",
             headers: {
+              "Content-Type": "application/json",
               Authorization: `Bearer ${token}`
-            }
+            },
+            body: JSON.stringify({
+              full_name: session.user.name || session.user.full_name || session.user.displayName || "",
+              email: session.user.email || currentEmail
+            })
           });
-
-          const data = await response.json();
-
-          if (!response.ok) {
-            throw new Error(data.message || "Landlord verification failed.");
+          const accountData = await accountResponse.json();
+          if (!accountResponse.ok || !accountData.success) {
+            throw new Error(accountData.message || "Your account could not be prepared.");
           }
 
-          console.log("Landlord account verified:", data.landlord);
+          await updateAuthNavigation();
+          const role = accountData.account?.role;
+          showMessage(role === "landlord"
+            ? "Welcome back! Your landlord dashboard is ready."
+            : "Welcome! Your account is ready. You can now contact property owners.");
 
-          showMessage("Welcome! Your landlord account is verified.");
-
-          setTimeout(closeAuth, 1800);
-
-        } catch (verificationError) {
-          console.error("Landlord verification error:", verificationError);
-
-          showMessage(
-            verificationError.message || "Could not verify your landlord account."
-          );
-
+          setTimeout(closeAuth, 1600);
+        } catch (accountError) {
+          console.error("Account setup error:", accountError);
+          showMessage(accountError.message || "Your account could not be prepared.");
           button.disabled = false;
           button.textContent = "SIGN IN";
         }
@@ -642,7 +641,8 @@ async function handleSubmit(event) {
 async function updateAuthNavigation() {
   if (!auth) return;
 
-  const navButton = document.querySelector("nav a.nav-button");
+  const navButton = document.querySelector("a.nav-button");
+  const messagesNav = document.getElementById("messagesNav");
   const listPropertyBtn = document.getElementById("listPropertyBtn");
   const landlordJoinBtn = document.getElementById("landlordJoinBtn");
 
@@ -656,6 +656,7 @@ async function updateAuthNavigation() {
         navButton.textContent = "Sign Out";
         navButton.href = "#signout";
       }
+      if (messagesNav) messagesNav.hidden = false;
 
       if (listPropertyBtn) {
         listPropertyBtn.textContent = "Go to Landlord Dashboard";
@@ -671,14 +672,15 @@ async function updateAuthNavigation() {
         navButton.textContent = "Sign In";
         navButton.href = "#account";
       }
+      if (messagesNav) messagesNav.hidden = true;
 
       if (listPropertyBtn) {
         listPropertyBtn.textContent = "List Your Property";
-        listPropertyBtn.href = "#landlords";
+        listPropertyBtn.href = "#account";
       }
 
       if (landlordJoinBtn) {
-        landlordJoinBtn.textContent = "Join as a Landlord";
+        landlordJoinBtn.textContent = "Join as a Host";
         landlordJoinBtn.href = "#account";
       }
     }
