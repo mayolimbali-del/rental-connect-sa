@@ -1790,18 +1790,22 @@ app.get("/api/account/me", requireAuth, async (req, res, next) => {
   }
 });
 
-// Ensure every authenticated visitor has an application account.
+// Ensure the authenticated visitor has an application account.
 app.post("/api/account/ensure", requireAuth, async (req, res, next) => {
   let client;
   try {
     const fullName = typeof req.body.full_name === "string"
       ? req.body.full_name.trim().slice(0, 120)
-      : "";
+      : req.authName;
     const email = typeof req.authEmail === "string"
       ? req.authEmail.trim().toLowerCase().slice(0, 254)
       : "";
+    const requestedRole = req.body.role === "landlord" ? "landlord" : "tenant";
+    const requestedAccountType = ["individual", "agency"].includes(req.body.account_type)
+      ? req.body.account_type
+      : "individual";
 
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!email || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
       return res.status(400).json({ success: false, message: "A valid email address is required." });
     }
 
@@ -1832,9 +1836,20 @@ app.post("/api/account/ensure", requireAuth, async (req, res, next) => {
       account = await client.query(
         `INSERT INTO public.users
            (auth_user_id, full_name, email, role, account_status)
-         VALUES ($1, $2, $3, 'tenant', 'active')
+         VALUES ($1, $2, $3, $4, 'active')
          RETURNING id, full_name, email, role, account_status`,
-        [req.authUserId, fullName, email]
+        [req.authUserId, fullName, email, requestedRole]
+      );
+    }
+
+    // A landlord profile is created only for an account whose stored role is landlord.
+    // Never trust a client request to change the role of an existing account.
+    if (account.rows[0].role === "landlord") {
+      await client.query(
+        `INSERT INTO public.landlord_profiles (user_id, account_type, verification_status)
+         VALUES ($1, $2, 'unverified')
+         ON CONFLICT (user_id) DO NOTHING`,
+        [account.rows[0].id, requestedAccountType]
       );
     }
 
