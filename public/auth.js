@@ -203,7 +203,7 @@ function renderAuth(mode = "signin") {
               <label for="rc-auth-role" style="display:block;text-align:left;color:#f8fafc;margin-top:8px;">I want to join as</label>
               <select id="rc-auth-role" required>
                 <option value="tenant">Tenant / Guest — find accommodation</option>
-                <option value="landlord">Landlord / Property Owner — list a property</option>
+                <option value="landlord">Apply as Landlord / Property Host</option>
               </select>
               <p id="rc-auth-role-help">You can contact property owners and manage your rental enquiries.</p>
               <div id="rc-landlord-type-wrap" hidden>
@@ -212,7 +212,7 @@ function renderAuth(mode = "signin") {
                   <option value="individual">Individual owner</option>
                   <option value="agency">Property agency</option>
                 </select>
-                <p id="rc-landlord-verification-help">Your profile starts as unverified. Verification can be completed later.</p>
+                <p id="rc-landlord-verification-help">Your application will be reviewed by the RENTAL CONNECT SA administrator before landlord access is activated.</p>
               </div>
             `
             : ""
@@ -748,17 +748,17 @@ async function updateAuthNavigation() {
       if (dashboardNav) {
         dashboardNav.hidden = false;
         dashboardNav.textContent = accountRole === "admin" ? "Admin dashboard" : accountRole === "landlord" ? "Landlord dashboard" : "Tenant dashboard";
-        dashboardNav.href = accountRole === "admin" ? "/admin.html" : accountRole === "landlord" ? "/landlord-dashboard.html" : "/tenant-dashboard.html";
+        dashboardNav.href = accountRole === "admin" ? "/admin" : accountRole === "landlord" ? "/landlord/dashboard" : "/tenant/dashboard";
       }
 
       if (listPropertyBtn) {
         listPropertyBtn.textContent = accountRole === "admin" ? "Open Admin Dashboard" : accountRole === "landlord" ? "Go to Landlord Dashboard" : "My Tenant Dashboard";
-        listPropertyBtn.href = accountRole === "admin" ? "/admin.html" : accountRole === "landlord" ? "/landlord-dashboard.html" : "/tenant-dashboard.html";
+        listPropertyBtn.href = accountRole === "admin" ? "/admin" : accountRole === "landlord" ? "/landlord/dashboard" : "/tenant/dashboard";
       }
 
       if (landlordJoinBtn) {
-        landlordJoinBtn.textContent = accountRole === "admin" ? "Open Admin Dashboard" : accountRole === "landlord" ? "Go to Landlord Dashboard" : "My Tenant Dashboard";
-        landlordJoinBtn.href = accountRole === "admin" ? "/admin.html" : accountRole === "landlord" ? "/landlord-dashboard.html" : "/tenant-dashboard.html";
+        landlordJoinBtn.textContent = accountRole === "admin" ? "Open Admin Dashboard" : accountRole === "landlord" ? "Go to Landlord Dashboard" : "Apply to list a property";
+        landlordJoinBtn.href = accountRole === "admin" ? "/admin" : accountRole === "landlord" ? "/landlord/dashboard" : "/landlord";
       }
     } else {
       if (navButton) {
@@ -775,7 +775,7 @@ async function updateAuthNavigation() {
 
       if (landlordJoinBtn) {
         landlordJoinBtn.textContent = "Join as a Host";
-        landlordJoinBtn.href = "#account";
+        landlordJoinBtn.href = "/landlord";
       }
     }
   } catch (error) {
@@ -820,6 +820,13 @@ document.addEventListener("click", async (event) => {
 });
 
 updateAuthNavigation();
-
+if (new URLSearchParams(window.location.search).get("role") === "landlord") {
+  requestedAccountRole = "landlord";
+  renderAuth("signup");
+  const roleSelect = document.getElementById("rc-auth-role");
+  const landlordTypeWrap = document.getElementById("rc-landlord-type-wrap");
+  if (roleSelect) roleSelect.value = "landlord";
+  if (landlordTypeWrap) landlordTypeWrap.hidden = false;
+}
 console.log("Rental Connect SA authentication interface loaded.");
 
