@@ -155,6 +155,7 @@ async function requireAuth(req, res, next) {
 
     req.authUserId = payload.sub;
     req.authEmail = typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
+    req.authEmailVerified = payload.email_verified === true;
     req.authName = typeof payload.name === "string" ? payload.name.trim() : "";
     next();
 
@@ -182,6 +183,27 @@ async function getActiveAppUser(authUserId) {
     [authUserId]
   );
   return result.rows[0] || null;
+}
+
+
+// Require a verified administrator account.
+async function requireAdmin(req, res, next) {
+  try {
+    const result = await pool.query(
+      `SELECT id, full_name, email, role, account_status
+       FROM public.users
+       WHERE auth_user_id = $1 AND account_status = 'active' AND role = 'admin'
+       LIMIT 1`,
+      [req.authUserId]
+    );
+    if (!result.rows.length) {
+      return res.status(403).json({ success: false, message: "Administrator access is required." });
+    }
+    req.adminUser = result.rows[0];
+    next();
+  } catch (error) {
+    next(error);
+  }
 }
 
 // Require an active landlord account
@@ -1921,6 +1943,23 @@ app.post("/api/account/ensure", requireAuth, async (req, res, next) => {
       );
     }
 
+    // Promote only the explicitly allowlisted, email-verified platform owner.
+    const adminEmails = (process.env.ADMIN_EMAILS || "")
+      .split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
+    if (req.authEmailVerified && adminEmails.includes(email)) {
+      account = await client.query(
+        `UPDATE public.users
+         SET role = 'admin', updated_at = NOW()
+         WHERE auth_user_id = $1 AND email = $2 AND account_status = 'active'
+         RETURNING id, full_name, email, role, account_status`,
+        [req.authUserId, email]
+      );
+      if (!account.rows.length) {
+        await client.query("ROLLBACK");
+        return res.status(403).json({ success: false, message: "The administrator email could not be verified against this account." });
+      }
+    }
+
     // A landlord profile is created only for an account whose stored role is landlord.
     // Never trust a client request to change the role of an existing account.
     if (account.rows[0].role === "landlord") {
@@ -1944,6 +1983,71 @@ app.post("/api/account/ensure", requireAuth, async (req, res, next) => {
   } finally {
     if (client) client.release();
   }
+});
+
+
+// Administrator overview and platform management APIs.
+app.get("/api/admin/overview", requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const [counts, users, properties] = await Promise.all([
+      pool.query(`SELECT
+        (SELECT COUNT(*)::int FROM public.users) AS total_users,
+        (SELECT COUNT(*)::int FROM public.users WHERE role = 'tenant') AS tenants,
+        (SELECT COUNT(*)::int FROM public.users WHERE role = 'landlord') AS landlords,
+        (SELECT COUNT(*)::int FROM public.users WHERE role = 'admin') AS admins,
+        (SELECT COUNT(*)::int FROM public.users WHERE account_status = 'suspended') AS suspended_users,
+        (SELECT COUNT(*)::int FROM public.properties) AS total_properties,
+        (SELECT COUNT(*)::int FROM public.properties WHERE listing_status = 'published') AS published_properties,
+        (SELECT COUNT(*)::int FROM public.properties WHERE listing_status = 'pending') AS pending_properties`),
+      pool.query(`SELECT id, full_name, email, role, account_status, created_at
+        FROM public.users ORDER BY created_at DESC LIMIT 100`),
+      pool.query(`SELECT p.id, p.title, p.city, p.suburb, p.listing_status,
+          p.monthly_rent, p.weekly_rate, p.nightly_rate, p.created_at,
+          u.full_name AS landlord_name, u.email AS landlord_email
+        FROM public.properties p
+        LEFT JOIN public.users u ON u.id = p.landlord_id
+        ORDER BY p.created_at DESC LIMIT 100`)
+    ]);
+    res.json({ success: true, counts: counts.rows[0], users: users.rows, properties: properties.rows });
+  } catch (error) { next(error); }
+});
+
+app.patch("/api/admin/users/:id/status", requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    if (!isValidUuid(req.params.id)) return res.status(400).json({ success:false, message:"Invalid user ID." });
+    const status = req.body.status;
+    if (!["active", "suspended", "closed"].includes(status)) {
+      return res.status(400).json({ success:false, message:"Choose a valid account status." });
+    }
+    if (req.params.id === req.adminUser.id) {
+      return res.status(400).json({ success:false, message:"You cannot change your own administrator account status here." });
+    }
+    const result = await pool.query(
+      `UPDATE public.users SET account_status = $1, updated_at = NOW()
+       WHERE id = $2 AND role <> 'admin'
+       RETURNING id, full_name, email, role, account_status`,
+      [status, req.params.id]
+    );
+    if (!result.rows.length) return res.status(404).json({ success:false, message:"User not found or administrator accounts cannot be changed here." });
+    res.json({ success:true, user:result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+app.patch("/api/admin/properties/:id/status", requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    if (!isValidUuid(req.params.id)) return res.status(400).json({ success:false, message:"Invalid property ID." });
+    const status = req.body.status;
+    if (!["draft", "pending", "published", "rented", "rejected", "removed"].includes(status)) {
+      return res.status(400).json({ success:false, message:"Choose a valid listing status." });
+    }
+    const result = await pool.query(
+      `UPDATE public.properties SET listing_status = $1, updated_at = NOW()
+       WHERE id = $2 RETURNING id, title, listing_status`,
+      [status, req.params.id]
+    );
+    if (!result.rows.length) return res.status(404).json({ success:false, message:"Property not found." });
+    res.json({ success:true, property:result.rows[0] });
+  } catch (error) { next(error); }
 });
 
 // Start a property-specific conversation between a signed-in visitor and its owner.

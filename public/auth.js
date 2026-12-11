@@ -747,18 +747,18 @@ async function updateAuthNavigation() {
       if (messagesNav) messagesNav.hidden = false;
       if (dashboardNav) {
         dashboardNav.hidden = false;
-        dashboardNav.textContent = accountRole === "landlord" ? "Landlord dashboard" : "Tenant dashboard";
-        dashboardNav.href = accountRole === "landlord" ? "/landlord-dashboard.html" : "/tenant-dashboard.html";
+        dashboardNav.textContent = accountRole === "admin" ? "Admin dashboard" : accountRole === "landlord" ? "Landlord dashboard" : "Tenant dashboard";
+        dashboardNav.href = accountRole === "admin" ? "/admin.html" : accountRole === "landlord" ? "/landlord-dashboard.html" : "/tenant-dashboard.html";
       }
 
       if (listPropertyBtn) {
-        listPropertyBtn.textContent = accountRole === "landlord" ? "Go to Landlord Dashboard" : "My Tenant Dashboard";
-        listPropertyBtn.href = accountRole === "landlord" ? "/landlord-dashboard.html" : "/tenant-dashboard.html";
+        listPropertyBtn.textContent = accountRole === "admin" ? "Open Admin Dashboard" : accountRole === "landlord" ? "Go to Landlord Dashboard" : "My Tenant Dashboard";
+        listPropertyBtn.href = accountRole === "admin" ? "/admin.html" : accountRole === "landlord" ? "/landlord-dashboard.html" : "/tenant-dashboard.html";
       }
 
       if (landlordJoinBtn) {
-        landlordJoinBtn.textContent = accountRole === "landlord" ? "Go to Landlord Dashboard" : "My Tenant Dashboard";
-        landlordJoinBtn.href = accountRole === "landlord" ? "/landlord-dashboard.html" : "/tenant-dashboard.html";
+        landlordJoinBtn.textContent = accountRole === "admin" ? "Open Admin Dashboard" : accountRole === "landlord" ? "Go to Landlord Dashboard" : "My Tenant Dashboard";
+        landlordJoinBtn.href = accountRole === "admin" ? "/admin.html" : accountRole === "landlord" ? "/landlord-dashboard.html" : "/tenant-dashboard.html";
       }
     } else {
       if (navButton) {

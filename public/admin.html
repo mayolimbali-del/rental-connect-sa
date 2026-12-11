@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07172f">
+<title>Admin Dashboard | RENTAL CONNECT SA</title>
+<link rel="icon" href="/app-icon.svg"><link rel="manifest" href="/manifest.webmanifest">
+<style>
+:root{font-family:Arial,sans-serif;color:#172238;background:#f4f6f9;--navy:#07172f;--gold:#d6ad55;--muted:#68758a;--line:#e4e8ef}
+*{box-sizing:border-box}body{margin:0}.top{background:var(--navy);color:#fff;padding:17px 24px;display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap}.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.7px}.brand img{width:42px;height:42px}.top a{color:var(--gold);text-decoration:none}.wrap{max-width:1250px;margin:auto;padding:28px 20px}.welcome{background:linear-gradient(120deg,#102b50,#07172f);color:white;border-radius:14px;padding:26px;margin-bottom:22px}.welcome h1{margin:0 0 8px}.welcome p{margin:0;color:#d5deeb;line-height:1.6}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:20px 0}.stat,.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:18px;min-width:0}.stat small{color:var(--muted)}.stat strong{display:block;font-size:28px;margin-top:10px;color:#102b50}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0}.tabs button,.action{border:1px solid #d5dce6;background:white;border-radius:8px;padding:10px 14px;cursor:pointer}.tabs button.active,.primary{background:var(--navy);color:white;border-color:var(--navy)}.panel h2{margin:0 0 15px;font-size:19px}.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:13px}.toolbar input{flex:1;min-width:180px;padding:11px;border:1px solid var(--line);border-radius:8px}table{width:100%;border-collapse:collapse;min-width:720px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:middle}th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.5px}.table-wrap{overflow-x:auto}.status{padding:5px 8px;border-radius:20px;background:#f0f2f5;font-size:11px}.danger{color:#a52a2a}.notice{padding:15px;background:#fff8e7;border:1px solid #f0d48d;border-radius:9px;color:#5d4a20;margin:15px 0}.hidden{display:none!important}#message{min-height:20px;color:#8b5b00;font-size:13px;margin:8px 0}.signout{color:white;background:transparent;border:1px solid #52617a;border-radius:7px;padding:9px 12px;cursor:pointer}@media(max-width:850px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.wrap{padding:18px 12px}.stats{gap:9px}.stat{padding:13px}.stat strong{font-size:23px}.welcome{padding:20px}.top{padding:13px}}
+</style></head>
+<body>
+<header class="top"><div class="brand"><img src="/app-icon.svg" alt="">RENTAL CONNECT SA <span style="color:var(--gold)">ADMIN</span></div><div><a href="/">View website</a> <button id="signout" class="signout">Sign out</button></div></header>
+<main class="wrap" id="app">
+<section class="welcome"><h1>Platform control centre</h1><p>Manage members and review property listings across RENTAL CONNECT SA.</p></section>
+<div id="message" role="status">Checking administrator access…</div>
+<section id="dashboard" class="hidden">
+<div class="stats" id="stats"></div>
+<nav class="tabs"><button class="active" data-tab="users">Members</button><button data-tab="properties">Property listings</button></nav>
+<section class="panel" id="usersPanel"><h2>Member accounts</h2><div class="toolbar"><input id="userSearch" placeholder="Search name, email or role"></div><div class="table-wrap"><table><thead><tr><th>Member</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody id="usersRows"></tbody></table></div></section>
+<section class="panel hidden" id="propertiesPanel"><h2>Property listings</h2><div class="toolbar"><input id="propertySearch" placeholder="Search title, area or landlord"></div><div class="table-wrap"><table><thead><tr><th>Property</th><th>Landlord</th><th>Location</th><th>Status</th><th>Moderate</th></tr></thead><tbody id="propertyRows"></tbody></table></div></section>
+<div class="notice">Administrator controls are limited to account status and listing moderation in this first version. Financial data, payments and private tenant messages are not exposed here.</div>
+</section></main>
+<script type="module" src="/admin.js"></script></body></html>

@@ -24,7 +24,8 @@ module.exports = defineConfig({
         tenantDashboard: path.resolve(
           __dirname,
           "public/tenant-dashboard.html"
-        )
+        ),
+        adminDashboard: path.resolve(__dirname, "public/admin.html")
       }
     }
   }
