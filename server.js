@@ -1725,6 +1725,25 @@ app.get("/api/properties", async (req, res, next) => {
         await Promise.all(mediaResult.rows.map(async photo => [
           photo.property_id,
           await createPhotoUrl(photo.media_url)
+    ]))
+      );
+    }
+
+    return res.json({
+      success: true,
+      properties: result.rows.map(property => ({
+        ...property,
+        photo_url: photosByProperty[property.id] || null
+      })),
+      count: result.rows.length,
+      currency: "ZAR",
+      period
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
     // Ensure every authenticated visitor has an application account.
 app.post("/api/account/ensure", requireAuth, async (req, res, next) => {
   let client;
@@ -1931,24 +1950,6 @@ app.post("/api/conversations/:id/messages", requireAuth, async (req, res, next) 
   }
 });
 
-    ]))
-      );
-    }
-
-    return res.json({
-      success: true,
-      properties: result.rows.map(property => ({
-        ...property,
-        photo_url: photosByProperty[property.id] || null
-      })),
-      count: result.rows.length,
-      currency: "ZAR",
-      period
-    });
-  } catch (error) {
-    next(error);
-  }
-});
 
 // ==========================================
 // WEBSITE
