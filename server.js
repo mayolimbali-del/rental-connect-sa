@@ -1,0 +1,1653 @@
+require("dotenv").config();
+
+const express = require("express");
+const cors = require("cors");
+const helmet = require("helmet");
+const path = require("path");
+const crypto = require("crypto");
+const { Pool } = require("pg");
+
+const {
+  S3Client,
+  PutObjectCommand,
+  GetObjectCommand,
+  DeleteObjectCommand
+} = require("@aws-sdk/client-s3");
+
+const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
+
+const app = express();
+
+const BUCKET = "rental-connect-media";
+const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
+
+app.use(helmet({
+  contentSecurityPolicy: false
+}));
+
+app.use(cors());
+app.use(express.json({ limit: "7mb" }));
+
+// Neon PostgreSQL connection
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: {
+    rejectUnauthorized: false
+  }
+});
+
+// Neon private object storage
+let s3Client;
+
+function getS3Client() {
+  if (!s3Client) {
+    const required = [
+      "AWS_ENDPOINT_URL_S3",
+      "AWS_ACCESS_KEY_ID",
+      "AWS_SECRET_ACCESS_KEY",
+      "AWS_REGION"
+    ];
+
+    for (const name of required) {
+      if (!process.env[name]) {
+        throw new Error(
+          `Missing storage environment variable: ${name}`
+        );
+      }
+    }
+
+    s3Client = new S3Client({
+      endpoint: process.env.AWS_ENDPOINT_URL_S3,
+      region: process.env.AWS_REGION,
+      forcePathStyle: true,
+      credentials: {
+        accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY
+      }
+    });
+  }
+
+  return s3Client;
+}
+
+// Generate temporary private image URL
+async function createPhotoUrl(objectKey) {
+  if (!objectKey) return null;
+
+  const command = new GetObjectCommand({
+    Bucket: BUCKET,
+    Key: objectKey
+  });
+
+  return getSignedUrl(
+    getS3Client(),
+    command,
+    { expiresIn: 300 }
+  );
+}
+
+// Cached authentication tools and signing keys
+let joseModule;
+let remoteJwks;
+
+async function getJose() {
+  if (!joseModule) {
+    joseModule = await import("jose");
+  }
+
+  return joseModule;
+}
+
+// Verify signed Neon Auth token
+async function verifyAuthToken(token) {
+  const jwksUrl = process.env.NEON_AUTH_JWKS_URL;
+  const issuer = process.env.NEON_AUTH_ISSUER;
+
+  if (!jwksUrl || !issuer) {
+    throw new Error("Authentication environment variables are missing.");
+  }
+
+  const { createRemoteJWKSet, jwtVerify } = await getJose();
+
+  if (!remoteJwks) {
+    remoteJwks = createRemoteJWKSet(new URL(jwksUrl));
+  }
+
+  const { payload } = await jwtVerify(token, remoteJwks, {
+    issuer
+  });
+
+  return payload;
+}
+
+// Require a valid signed-in user
+async function requireAuth(req, res, next) {
+  const authorization = req.headers.authorization || "";
+
+  if (!authorization.startsWith("Bearer ")) {
+    return res.status(401).json({
+      success: false,
+      message: "Please sign in to continue."
+    });
+  }
+
+  const token = authorization.slice(7).trim();
+
+  if (!token) {
+    return res.status(401).json({
+      success: false,
+      message: "Authentication token is missing."
+    });
+  }
+
+  try {
+    const payload = await verifyAuthToken(token);
+
+    if (typeof payload.sub !== "string") {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid authentication token."
+      });
+    }
+
+    req.authUserId = payload.sub;
+    next();
+
+  } catch (error) {
+    console.error(
+      "Authentication verification failed:",
+      error.message
+    );
+
+    return res.status(401).json({
+      success: false,
+      message: "Your session could not be verified. Please sign in again."
+    });
+  }
+}
+
+// Require an active landlord account
+async function requireLandlord(req, res, next) {
+  try {
+    const result = await pool.query(
+      `SELECT
+        u.id AS user_id,
+        u.full_name,
+        u.email,
+        u.phone,
+        u.role,
+        u.account_status,
+        lp.id AS landlord_profile_id,
+        lp.business_name,
+        lp.account_type,
+        lp.verification_status,
+        lp.profile_photo_url
+      FROM public.users u
+      INNER JOIN public.landlord_profiles lp
+        ON lp.user_id = u.id
+      WHERE u.auth_user_id = $1
+        AND u.role = 'landlord'
+        AND u.account_status = 'active'
+      LIMIT 1`,
+      [req.authUserId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have an active landlord account."
+      });
+    }
+
+    req.landlord = result.rows[0];
+    next();
+
+  } catch (error) {
+    console.error("Landlord verification error:", error.message);
+    next(error);
+  }
+}
+
+// Validate uploaded image
+function validateImage(buffer, contentType) {
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+    return false;
+  }
+
+  if (buffer.length > MAX_PHOTO_SIZE) {
+    return false;
+  }
+
+  if (
+    contentType === "image/jpeg" &&
+    buffer[0] === 0xff &&
+    buffer[1] === 0xd8 &&
+    buffer[2] === 0xff
+  ) {
+    return true;
+  }
+
+  if (
+    contentType === "image/png" &&
+    buffer.subarray(0, 8).equals(
+      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+    )
+  ) {
+    return true;
+  }
+
+  if (
+    contentType === "image/webp" &&
+    buffer.toString("ascii", 0, 4) === "RIFF" &&
+    buffer.toString("ascii", 8, 12) === "WEBP"
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+// Read and validate image data
+function readImage(body) {
+  let contentType = body.contentType;
+  let base64 = body.image;
+
+  if (typeof base64 !== "string") {
+    throw new Error("Please select a profile photo.");
+  }
+
+  const dataUrl = base64.match(
+    /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/i
+  );
+
+  if (dataUrl) {
+    contentType = dataUrl[1].toLowerCase();
+    base64 = dataUrl[2];
+  }
+
+  if (
+    !["image/jpeg", "image/png", "image/webp"].includes(contentType)
+  ) {
+    throw new Error("Only JPG, PNG and WebP images are accepted.");
+  }
+
+  if (
+    base64.length > 7 * 1024 * 1024 ||
+    !/^[A-Za-z0-9+/]+={0,2}$/.test(base64) ||
+    base64.length % 4 !== 0
+  ) {
+    throw new Error("The uploaded image is invalid or too large.");
+  }
+
+  const buffer = Buffer.from(base64, "base64");
+
+  if (!validateImage(buffer, contentType)) {
+    throw new Error("The image format is invalid or exceeds 5 MB.");
+  }
+
+  return { buffer, contentType };
+}
+
+// Validate and prepare property details
+
+
+function prepareProperty(body) {
+  const text = (value, maxLength) => {
+    if (typeof value !== "string") return "";
+    return value.trim().slice(0, maxLength);
+  };
+
+  const number = (value, defaultValue = 0) => {
+    if (value === undefined || value === null || value === "") {
+      return defaultValue;
+    }
+
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : NaN;
+  };
+
+  const title = text(body.title, 180);
+  const description = text(body.description, 20000);
+  const propertyType = text(body.property_type, 50);
+
+  const rentalPrice = number(body.rental_price, null);
+  const nightlyRate = number(body.nightly_rate, null);
+  const weeklyRate = number(body.weekly_rate, null);
+  const deposit = number(body.deposit, 0);
+
+  const bedrooms = number(body.bedrooms, 0);
+  const bathrooms = number(body.bathrooms, 0);
+  const parkingSpaces = number(body.parking_spaces, 0);
+const maxGuests = number(body.max_guests, null);
+  const parkingType = text(body.parking_type, 100);
+  const parkingDescription = text(body.parking_description, 2000);
+const allowedMealOptions = [
+  "Breakfast",
+  "Lunch",
+  "Dinner",
+  "Self-catering"
+];
+
+const mealOptions = Array.isArray(body.meal_options)
+  ? [...new Set(
+      body.meal_options.filter(option =>
+        typeof option === "string" &&
+        allowedMealOptions.includes(option)
+      )
+    )]
+  : [];
+  const address = text(body.address, 2000);
+  const suburb = text(body.suburb, 120);
+  const city = text(body.city, 120);
+  const province = text(body.province, 120);
+  const postalCode = text(body.postal_code, 20);
+
+  const latitude =
+    body.latitude === "" || body.latitude === undefined ||
+    body.latitude === null
+      ? null
+      : number(body.latitude, NaN);
+  const longitude =
+    body.longitude === "" || body.longitude === undefined ||
+    body.longitude === null
+      ? null
+      : number(body.longitude, NaN);
+
+  const accommodationTypes = [
+    "Guesthouses and B&Bs",
+    "Hotels",
+    "Lodges and safari accommodation",
+    "Farm stays",
+    "Resorts",
+    "Country houses",
+    "Houseboats"
+  ];
+
+  const isAccommodation = accommodationTypes
+    .map(type => type.toLowerCase())
+    .includes(propertyType.toLowerCase());
+
+  const statusMap = {
+    available: "published",
+    occupied: "rented",
+    pending: "pending",
+    unavailable: "removed"
+  };
+
+  const allowedStatuses = [
+    "draft",
+    "pending",
+    "published",
+    "rented",
+    "rejected",
+    "removed"
+  ];
+
+  const requestedStatus =
+    text(body.status, 30).toLowerCase() || "available";
+
+  const status =
+    statusMap[requestedStatus] || requestedStatus;
+
+  if (!title) {
+    return { error: "Please enter a property title." };
+  }
+
+  if (!propertyType) {
+    return { error: "Please select a property type." };
+  }
+
+  if (
+    (rentalPrice !== null &&
+      (!Number.isFinite(rentalPrice) || rentalPrice <= 0)) ||
+    (nightlyRate !== null &&
+      (!Number.isFinite(nightlyRate) || nightlyRate <= 0)) ||
+    (weeklyRate !== null &&
+      (!Number.isFinite(weeklyRate) || weeklyRate <= 0))
+  ) {
+    return { error: "Please enter valid prices greater than zero." };
+  }
+
+  const selectedPrices = [
+    rentalPrice,
+    weeklyRate,
+    nightlyRate
+  ].filter(price => price !== null);
+
+  if (selectedPrices.length === 0) {
+    return {
+      error: "Please enter a monthly, weekly or nightly price."
+    };
+  }
+
+  if (selectedPrices.length > 1) {
+    return {
+      error: "Please select only one price period: monthly, weekly or nightly."
+    };
+  }
+  if (!Number.isFinite(deposit) || deposit < 0) {
+    return { error: "Please enter a valid deposit amount." };
+  }
+
+  if (
+    !Number.isInteger(bedrooms) || bedrooms < 0 ||
+    !Number.isInteger(bathrooms) || bathrooms < 0 ||
+    !Number.isInteger(parkingSpaces) || parkingSpaces < 0
+  ) {
+    return {
+      error: "Bedrooms, bathrooms and parking spaces must be whole numbers of zero or more."
+    };
+  }
+
+  if (!address) {
+    return { error: "Please enter the property address." };
+  }
+
+  if (!city) {
+    return { error: "Please enter the property city." };
+  }
+
+  if (!province) {
+    return { error: "Please enter the property province." };
+  }
+
+  if (!allowedStatuses.includes(status)) {
+    return { error: "Please select a valid property status." };
+  }
+
+  if (
+    latitude !== null &&
+    (!Number.isFinite(latitude) || latitude < -90 || latitude > 90)
+  ) {
+    return { error: "The property latitude is invalid." };
+  }
+
+  if (
+    longitude !== null &&
+    (!Number.isFinite(longitude) || longitude < -180 || longitude > 180)
+  ) {
+    return { error: "The property longitude is invalid." };
+  }
+
+  return {
+    data: {
+      title,
+      description: description || null,
+      property_type: propertyType,
+max_guests: maxGuests,
+rental_price: rentalPrice,
+nightly_rate: nightlyRate,
+weekly_rate: weeklyRate,
+meal_options: mealOptions,
+deposit,
+      bedrooms,
+      bathrooms,
+      parking_spaces: parkingSpaces,
+      parking_type: parkingType || null,
+      parking_description: parkingDescription || null,
+      address,
+      suburb: suburb || null,
+      city,
+      province,
+      postal_code: postalCode || null,
+      latitude,
+      longitude,
+      status
+    }
+  };
+}
+
+
+// Validate a property ID before using it in a database query
+function isValidUuid(value) {
+  return typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+// Database health check
+app.get("/api/health", async (req, res) => {
+  try {
+    await pool.query("SELECT 1");
+
+    res.json({
+      success: true,
+      message: "RENTAL CONNECT SA backend is running",
+      database: "Connected"
+    });
+
+  } catch (error) {
+    console.error("Database connection error:", error.message);
+
+    res.status(503).json({
+      success: false,
+      message: "Backend is running, but database connection failed"
+    });
+  }
+});
+
+// Secure landlord account endpoint
+app.get(
+  "/api/landlord/me",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    try {
+      const landlord = { ...req.landlord };
+
+      landlord.profile_photo_url = await createPhotoUrl(
+        landlord.profile_photo_url
+      );
+
+      res.json({
+        success: true,
+        landlord
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// Get the signed-in landlord's dashboard summary
+app.get(
+  "/api/landlord/dashboard-summary",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    try {
+      const result = await pool.query(
+        `SELECT
+           COUNT(p.id)::int AS total_properties,
+
+           COUNT(p.id) FILTER (
+             WHERE LOWER(COALESCE(p.listing_status, '')) = 'published'
+           )::int AS available_properties,
+
+           COUNT(p.id) FILTER (
+             WHERE LOWER(COALESCE(p.listing_status, '')) = 'rented'
+           )::int AS occupied_properties,
+
+           COALESCE(
+             SUM(p.monthly_rent) FILTER (
+               WHERE LOWER(COALESCE(p.listing_status, '')) = 'rented'
+             ),
+             0
+           ) AS monthly_rental_income,
+
+           (
+             SELECT COUNT(*)::int
+             FROM public.enquiries e
+             JOIN public.properties ep ON ep.id = e.property_id
+             WHERE ep.landlord_id = $1
+               AND LOWER(COALESCE(e.status, '')) = 'new'
+           ) AS new_enquiries,
+
+           (
+             SELECT COUNT(*)::int
+             FROM public.viewing_requests v
+             JOIN public.properties vp ON vp.id = v.property_id
+             WHERE vp.landlord_id = $1
+               AND LOWER(COALESCE(v.status, '')) = 'pending'
+           ) AS pending_viewing_requests
+
+         FROM public.properties p
+         WHERE p.landlord_id = $1`,
+        [req.landlord.user_id]
+      );
+
+      res.json({
+        success: true,
+        summary: result.rows[0]
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// Update the signed-in landlord's editable profile details
+app.put(
+  "/api/landlord/profile",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    const fullName =
+      typeof req.body.full_name === "string"
+        ? req.body.full_name.trim()
+        : "";
+
+    const phone =
+      typeof req.body.phone === "string"
+        ? req.body.phone.trim()
+        : "";
+
+    const businessName =
+      typeof req.body.business_name === "string"
+        ? req.body.business_name.trim()
+        : "";
+
+    if (!fullName) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter your full name."
+      });
+    }
+
+    if (fullName.length > 120) {
+      return res.status(400).json({
+        success: false,
+        message: "Your full name must be 120 characters or fewer."
+      });
+    }
+
+    if (phone.length > 30) {
+      return res.status(400).json({
+        success: false,
+        message: "Your phone number must be 30 characters or fewer."
+      });
+    }
+
+    if (businessName.length > 150) {
+      return res.status(400).json({
+        success: false,
+        message: "Your business name must be 150 characters or fewer."
+      });
+    }
+
+    let client;
+
+    try {
+      client = await pool.connect();
+      await client.query("BEGIN");
+
+      await client.query(
+        `UPDATE public.users
+         SET full_name = $1,
+             phone = $2,
+             updated_at = NOW()
+         WHERE id = $3`,
+        [
+          fullName,
+          phone || null,
+          req.landlord.user_id
+        ]
+      );
+
+      await client.query(
+        `UPDATE public.landlord_profiles
+         SET business_name = $1
+         WHERE id = $2
+           AND user_id = $3`,
+        [
+          businessName || null,
+          req.landlord.landlord_profile_id,
+          req.landlord.user_id
+        ]
+      );
+
+      await client.query("COMMIT");
+
+      const updatedLandlord = {
+        ...req.landlord,
+        full_name: fullName,
+        phone: phone || null,
+        business_name: businessName || null
+      };
+      updatedLandlord.profile_photo_url = await createPhotoUrl(
+        updatedLandlord.profile_photo_url
+      );
+
+      res.json({
+        success: true,
+        message: "Your profile has been updated successfully.",
+        landlord: updatedLandlord
+      });
+
+    } catch (error) {
+      if (client) {
+        try {
+          await client.query("ROLLBACK");
+        } catch (rollbackError) {
+          console.error("Profile update rollback failed:", rollbackError.message);
+        }
+      }
+
+      next(error);
+
+    } finally {
+      if (client) client.release();
+    }
+  }
+);
+
+// Upload or replace landlord profile photo
+app.post(
+  "/api/landlord/profile-photo",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    let newObjectKey;
+
+    try {
+      const { buffer, contentType } = readImage(req.body);
+
+      const extensions = {
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp"
+      };
+
+      newObjectKey =
+        `landlord-profile-photos/${req.landlord.landlord_profile_id}/` +
+        `${crypto.randomUUID()}.${extensions[contentType]}`;
+
+      await getS3Client().send(
+        new PutObjectCommand({
+          Bucket: BUCKET,
+          Key: newObjectKey,
+          Body: buffer,
+          ContentType: contentType,
+          CacheControl: "private, max-age=300"
+        })
+      );
+
+      const previousKey = req.landlord.profile_photo_url;
+
+      await pool.query(
+        `UPDATE public.landlord_profiles
+         SET profile_photo_url = $1
+         WHERE id = $2`,
+        [newObjectKey, req.landlord.landlord_profile_id]
+      );
+
+      // Delete the previous image after the new one is saved
+      if (previousKey && previousKey !== newObjectKey) {
+        try {
+          await getS3Client().send(
+            new DeleteObjectCommand({
+              Bucket: BUCKET,
+              Key: previousKey
+            })
+          );
+        } catch (deleteError) {
+          console.error(
+            "Previous profile photo cleanup failed:",
+            deleteError.message
+          );
+        }
+      }
+
+      const photoUrl = await createPhotoUrl(newObjectKey);
+
+      res.json({
+        success: true,
+        message: "Profile photo uploaded successfully.",
+        profile_photo_url: photoUrl
+      });
+
+    } catch (error) {
+      // Clean up an uploaded object if the database update failed
+      if (newObjectKey) {
+        try {
+          await getS3Client().send(
+            new DeleteObjectCommand({
+              Bucket: BUCKET,
+              Key: newObjectKey
+            })
+          );
+        } catch (cleanupError) {
+          console.error("Photo cleanup failed:", cleanupError.message);
+        }
+      }
+
+      next(error);
+    }
+  }
+);
+
+// Remove landlord profile photo
+app.delete(
+  "/api/landlord/profile-photo",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    try {
+      const previousKey = req.landlord.profile_photo_url;
+
+      await pool.query(
+        `UPDATE public.landlord_profiles
+         SET profile_photo_url = NULL
+         WHERE id = $1`,
+        [req.landlord.landlord_profile_id]
+      );
+
+      if (previousKey) {
+        try {
+          await getS3Client().send(
+            new DeleteObjectCommand({
+              Bucket: BUCKET,
+              Key: previousKey
+            })
+          );
+        } catch (deleteError) {
+          console.error(
+            "Profile photo deletion from storage failed:",
+            deleteError.message
+          );
+        }
+      }
+
+      res.json({
+        success: true,
+        message: "Profile photo removed successfully.",
+        profile_photo_url: null
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// ==========================================
+// LANDLORD PROPERTY MANAGEMENT
+// ==========================================
+
+// Get all properties belonging to the signed-in landlord
+app.get(
+  "/api/landlord/properties",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    try {
+      const result = await pool.query(
+        `SELECT *
+         FROM public.properties
+         WHERE landlord_id = $1
+         ORDER BY created_at DESC`,
+        [req.landlord.user_id]
+      );
+
+      res.json({
+        success: true,
+        properties: result.rows
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+ // Get property photographs
+app.get(
+  "/api/landlord/properties/:id/photos",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    try {
+      const propertyId = req.params.id;
+
+      if (!isValidUuid(propertyId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid property ID."
+        });
+      }
+
+      const propertyResult = await pool.query(
+        `SELECT id
+         FROM public.properties
+         WHERE id = $1 AND landlord_id = $2`,
+        [propertyId, req.landlord.user_id]
+      );
+
+      if (propertyResult.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Property not found or you do not have permission."
+        });
+      }
+
+      const mediaResult = await pool.query(
+        `SELECT id, property_id, media_url, media_type, display_order, created_at
+         FROM public.property_media
+         WHERE property_id = $1
+         ORDER BY media_type ASC, display_order ASC, created_at ASC`,
+        [propertyId]
+      );
+
+      const photos = await Promise.all(
+        mediaResult.rows.map(async photo => ({
+          ...photo,
+          photo_url: await createPhotoUrl(photo.media_url)
+        }))
+      );
+
+      return res.json({
+        success: true,
+        photos
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+ // Reorder property photographs
+app.put(
+  "/api/landlord/properties/:id/photos/reorder",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    const client = await pool.connect();
+
+    try {
+      const propertyId = req.params.id;
+      const photoIds = req.body.photoIds;
+
+      if (!isValidUuid(propertyId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid property ID."
+        });
+      }
+
+      if (
+        !Array.isArray(photoIds) ||
+        photoIds.length > 25 ||
+        photoIds.some(id => !isValidUuid(id)) ||
+        new Set(photoIds).size !== photoIds.length
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid photograph order."
+        });
+      }
+
+      await client.query("BEGIN");
+
+      const propertyResult = await client.query(
+        `SELECT id
+         FROM public.properties
+         WHERE id = $1 AND landlord_id = $2
+         FOR UPDATE`,
+        [propertyId, req.landlord.user_id]
+      );
+
+      if (propertyResult.rows.length === 0) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({
+          success: false,
+          message: "Property not found or you do not have permission."
+        });
+      }
+
+      const mediaResult = await client.query(
+        `SELECT id
+         FROM public.property_media
+         WHERE property_id = $1
+         AND media_type IN ('image', 'parking')`,
+        [propertyId]
+      );
+
+      const existingIds = mediaResult.rows
+        .map(photo => photo.id)
+        .sort();
+
+      const submittedIds = [...photoIds].sort();
+
+      if (
+        existingIds.length !== submittedIds.length ||
+        existingIds.some((id, index) => id !== submittedIds[index])
+      ) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({
+          success: false,
+          message: "The photograph list has changed. Refresh and try again."
+        });
+      }
+
+      for (let index = 0; index < photoIds.length; index++) {
+        await client.query(
+          `UPDATE public.property_media
+           SET display_order = $1
+           WHERE id = $2 AND property_id = $3`,
+          [index, photoIds[index], propertyId]
+        );
+      }
+
+      await client.query("COMMIT");
+
+      return res.json({
+        success: true,
+        message: "Photograph order updated successfully."
+      });
+
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      next(error);
+    } finally {
+      client.release();
+    }
+  }
+);
+
+ // Delete a property photograph
+app.delete(
+  "/api/landlord/properties/:id/photos/:photoId",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    try {
+      const propertyId = req.params.id;
+      const photoId = req.params.photoId;
+      if (!isValidUuid(propertyId) || !isValidUuid(photoId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid property or photo ID."
+        });
+      }
+
+      const propertyResult = await pool.query(
+        `SELECT id
+         FROM public.properties
+         WHERE id = $1 AND landlord_id = $2`,
+        [propertyId, req.landlord.user_id]
+      );
+
+      if (propertyResult.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Property not found or you do not have permission."
+        });
+      }
+
+      const photoResult = await pool.query(
+        `DELETE FROM public.property_media
+         WHERE id = $1 AND property_id = $2
+         AND media_type IN ('image', 'parking')
+         RETURNING media_url`,
+        [photoId, propertyId]
+      );
+
+      if (photoResult.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Photograph not found."
+        });
+      }
+
+      const objectKey = photoResult.rows[0].media_url;
+
+      try {
+        await getS3Client().send(
+          new DeleteObjectCommand({
+            Bucket: BUCKET,
+            Key: objectKey
+          })
+        );
+      } catch (storageError) {
+        console.error(
+          "Property photo storage deletion failed:",
+          storageError.message
+        );
+
+        return res.status(500).json({
+          success: false,
+          message: "The photo record was deleted, but its stored image could not be deleted."
+        });
+      }
+
+      return res.json({
+        success: true,
+        message: "Property photograph deleted successfully."
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// Replace an existing property photograph
+app.put(
+  "/api/landlord/properties/:id/photos/:photoId",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    let newObjectKey;
+    let replacementSaved = false;
+
+    try {
+      const propertyId = req.params.id;
+      const photoId = req.params.photoId;
+
+      if (!isValidUuid(propertyId) || !isValidUuid(photoId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid property or photo ID."
+        });
+      }
+
+      const propertyResult = await pool.query(
+        `SELECT id
+         FROM public.properties
+         WHERE id = $1 AND landlord_id = $2`,
+        [propertyId, req.landlord.user_id]
+      );
+
+      if (propertyResult.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Property not found or you do not have permission."
+        });
+      }
+
+      const photoResult = await pool.query(
+        `SELECT id, media_url, media_type, display_order
+         FROM public.property_media
+         WHERE id = $1
+           AND property_id = $2
+           AND media_type IN ('image', 'parking')`,
+        [photoId, propertyId]
+      );
+
+      if (photoResult.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Photograph not found."
+        });
+      }
+
+      const existingPhoto = photoResult.rows[0];
+
+      const { buffer, contentType } = readImage(req.body);
+
+      const extensions = {
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp"
+      };
+
+      newObjectKey =
+        `property-photos/${propertyId}/${existingPhoto.media_type}/` +
+        `${crypto.randomUUID()}.${extensions[contentType]}`;
+
+      await getS3Client().send(
+        new PutObjectCommand({
+          Bucket: BUCKET,
+          Key: newObjectKey,
+          Body: buffer,
+          ContentType: contentType,
+          CacheControl: "private, max-age=300"
+        })
+      );
+
+      const photoUrl = await createPhotoUrl(newObjectKey);
+
+      const updateResult = await pool.query(
+        `UPDATE public.property_media
+         SET media_url = $1
+         WHERE id = $2 AND property_id = $3
+         RETURNING *`,
+        [newObjectKey, photoId, propertyId]
+      );
+
+      if (updateResult.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Photograph could not be replaced."
+        });
+      }
+
+      replacementSaved = true;
+
+      try {
+        await getS3Client().send(
+          new DeleteObjectCommand({
+            Bucket: BUCKET,
+            Key: existingPhoto.media_url
+          })
+        );
+      } catch (storageError) {
+        console.error(
+          "Old photograph cleanup failed:",
+          storageError.message
+        );
+      }
+
+      return res.json({
+        success: true,
+        message: "Photograph replaced successfully.",
+        photo: {
+          ...updateResult.rows[0],
+          photo_url: photoUrl
+        }
+      });
+
+    } catch (error) {
+      if (newObjectKey && !replacementSaved) {
+        try {
+          await getS3Client().send(
+            new DeleteObjectCommand({
+              Bucket: BUCKET,
+              Key: newObjectKey
+            })
+          );
+        } catch (cleanupError) {
+          console.error(
+            "Replacement photo cleanup failed:",
+            cleanupError.message
+          );
+        }
+      }
+
+      next(error);
+    }
+  }
+);
+
+ // Upload a property photograph
+app.post(
+  "/api/landlord/properties/:id/photos",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    let newObjectKey;
+
+    try {
+      const propertyId = req.params.id;
+      const mediaType = req.body.mediaType;
+
+      if (!isValidUuid(propertyId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid property ID."
+        });
+      }
+
+      if (!["image", "parking"].includes(mediaType)) {
+        return res.status(400).json({
+          success: false,
+          message: "Photo type must be image or parking."
+        });
+      }
+
+      // Confirm that this property belongs to the logged-in landlord
+      const propertyResult = await pool.query(
+        `SELECT id
+         FROM public.properties
+         WHERE id = $1 AND landlord_id = $2`,
+        [propertyId, req.landlord.user_id]
+      );
+
+      if (propertyResult.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Property not found or you do not have permission."
+        });
+      }
+
+      // Enforce separate photo limits
+      const countResult = await pool.query(
+        `SELECT COUNT(*)::int AS total
+         FROM public.property_media
+         WHERE property_id = $1 AND media_type = $2`,
+        [propertyId, mediaType]
+      );
+
+      const photoLimit = mediaType === "image" ? 20 : 5;
+
+      if (countResult.rows[0].total >= photoLimit) {
+        return res.status(400).json({
+          success: false,
+          message: `You can upload a maximum of ${photoLimit} ${mediaType === "image" ? "property" : "parking"} photos.`
+        });
+      }
+
+      const { buffer, contentType } = readImage(req.body);
+
+      const extensions = {
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp"
+      };
+
+      newObjectKey =
+        `property-photos/${propertyId}/${mediaType}/` +
+        `${crypto.randomUUID()}.${extensions[contentType]}`;
+
+      await getS3Client().send(
+        new PutObjectCommand({
+          Bucket: BUCKET,
+          Key: newObjectKey,
+          Body: buffer,
+          ContentType: contentType,
+          CacheControl: "private, max-age=300"
+        })
+      );
+
+      const orderResult = await pool.query(
+        `SELECT COALESCE(MAX(display_order), -1) + 1 AS next_order
+         FROM public.property_media
+         WHERE property_id = $1 AND media_type = $2`,
+        [propertyId, mediaType]
+      );
+
+      const mediaResult = await pool.query(
+        `INSERT INTO public.property_media (
+          property_id,
+          media_url,
+          media_type,
+          display_order
+        )
+        VALUES ($1, $2, $3, $4)
+        RETURNING *`,
+        [
+          propertyId,
+          newObjectKey,
+          mediaType,
+          orderResult.rows[0].next_order
+        ]
+      );
+
+      const photoUrl = await createPhotoUrl(newObjectKey);
+
+      return res.status(201).json({
+        success: true,
+        message: "Property photograph uploaded successfully.",
+        photo: {
+          ...mediaResult.rows[0],
+          photo_url: photoUrl
+        }
+      });
+
+    } catch (error) {
+      if (newObjectKey) {
+        try {
+          await getS3Client().send(
+            new DeleteObjectCommand({
+              Bucket: BUCKET,
+              Key: newObjectKey
+            })
+          );
+        } catch (cleanupError) {
+          console.error(
+            "Property photo cleanup failed:",
+            cleanupError.message
+          );
+        }
+      }
+
+      next(error);
+    }
+  }
+);
+
+
+// Create a property listing
+
+app.post(
+  "/api/landlord/properties",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    const prepared = prepareProperty(req.body);
+
+    if (prepared.error) {
+      return res.status(400).json({
+        success: false,
+        message: prepared.error
+      });
+    }
+
+    const property = prepared.data;
+
+    try {
+      const result = await pool.query(
+        `INSERT INTO public.properties (
+          landlord_id,
+          title,
+          description,
+          property_type,
+          monthly_rent,
+          nightly_rate,
+          weekly_rate,
+          deposit,
+          bedrooms,
+          bathrooms,
+          parking_spaces,
+          street_address,
+          suburb,
+          city,
+          province,
+          listing_status,
+          parking_type,
+          parking_description,
+          meal_options,
+          max_guests
+        )
+        VALUES (
+          $1, $2, $3, $4, $5, $6, $7, $8, $9,
+          $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20
+        )
+        RETURNING *`,
+        [
+          req.landlord.user_id,
+          property.title,
+          property.description,
+          property.property_type,
+          property.rental_price,
+          property.nightly_rate,
+          property.weekly_rate,
+          property.deposit,
+          property.bedrooms,
+          property.bathrooms,
+          property.parking_spaces,
+          property.address,
+          property.suburb,
+          property.city,
+          property.province,
+          property.status,
+          property.parking_type,
+          property.parking_description,
+          property.meal_options,
+          property.max_guests
+        ]
+      );
+
+      return res.status(201).json({
+        success: true,
+        message: "Your property listing has been created successfully.",
+        property: result.rows[0]
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+
+// Update a property belonging to the signed-in landlord
+
+app.put(
+  "/api/landlord/properties/:id",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    if (!isValidUuid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid property ID."
+      });
+    }
+
+    const prepared = prepareProperty(req.body);
+
+    if (prepared.error) {
+      return res.status(400).json({
+        success: false,
+        message: prepared.error
+      });
+    }
+
+    const property = prepared.data;
+
+    try {
+      const result = await pool.query(
+        `UPDATE public.properties
+         SET
+           title = $1,
+           description = $2,
+           property_type = $3,
+           monthly_rent = $4,
+           nightly_rate = $5,
+           weekly_rate = $6,
+           deposit = $7,
+           bedrooms = $8,
+           bathrooms = $9,
+           parking_spaces = $10,
+           street_address = $11,
+           suburb = $12,
+           city = $13,
+           province = $14,
+           listing_status = $15,
+           parking_type = $16,
+           parking_description = $17,
+           meal_options = $18,
+max_guests = $19,
+updated_at = NOW()
+         WHERE id = $20
+  AND landlord_id = $21
+         RETURNING *`,
+        [
+          property.title,
+          property.description,
+          property.property_type,
+          property.rental_price,
+          property.nightly_rate,
+          property.weekly_rate,
+          property.deposit,
+          property.bedrooms,
+          property.bathrooms,
+          property.parking_spaces,
+          property.address,
+          property.suburb,
+          property.city,
+          property.province,
+          property.status,
+          property.parking_type,
+          property.parking_description,
+          property.meal_options,
+property.max_guests,
+req.params.id,
+req.landlord.user_id
+        ]
+      );
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Property not found or you do not have permission to update it."
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: "Your property listing has been updated successfully.",
+        property: result.rows[0]
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+
+// Delete a property belonging to the signed-in landlord
+app.delete(
+  "/api/landlord/properties/:id",
+  requireAuth,
+  requireLandlord,
+  async (req, res, next) => {
+    if (!isValidUuid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid property ID."
+      });
+    }
+
+    try {
+      const result = await pool.query(
+        `DELETE FROM public.properties
+         WHERE id = $1
+           AND landlord_id = $2
+         RETURNING id`,
+        [
+          req.params.id,
+          req.landlord.user_id
+        ]
+      );
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Property not found or you do not have permission to delete it."
+        });
+      }
+
+      res.json({
+        success: true,
+        message: "Your property listing has been deleted successfully."
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// ==========================================
+// WEBSITE
+// ==========================================
+
+// Serve public website
+app.use(express.static(path.join(__dirname, "dist")));
+
+// Handle unknown routes
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: "API route not found"
+  });
+});
+
+// General error handler
+app.use((error, req, res, next) => {
+  console.error("Server error:", error.message);
+
+  if (error.type === "entity.too.large") {
+    return res.status(413).json({
+      success: false,
+      message: "The uploaded image is too large. Maximum size is 5 MB."
+    });
+  }
+
+  res.status(500).json({
+    success: false,
+    message: "An unexpected server error occurred."
+  });
+});
+
+// Start server
+const PORT = process.env.PORT || 3000;
+
+app.listen(PORT, () => {
+  console.log(`RENTAL CONNECT SA server running on port ${PORT}`);
+});
