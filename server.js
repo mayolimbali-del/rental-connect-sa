@@ -2092,7 +2092,7 @@ app.post("/api/properties/:id/conversations", requireAuth, async (req, res, next
     if (!user) {
       return res.status(403).json({ success: false, message: "Please complete your account setup before messaging." });
     }
-    if (user.role !== "tenant") {
+    if (!["tenant", "landlord"].includes(user.role)) {
       return res.status(403).json({ success: false, message: "Only tenant accounts can start a conversation from a property listing." });
     }
 
