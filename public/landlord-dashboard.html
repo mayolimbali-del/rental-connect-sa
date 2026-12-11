@@ -168,6 +168,64 @@
     #error h2{color:#07172f}
     #loading{color:#8b6824}
     @media(max-width:700px){.mobile-overlay.show{background:rgba(7,23,47,.48)}}
+
+    /* RENTAL CONNECT SA — accessible, consistent light workspace */
+    :root{
+      --gold:#c89a3c;--gold-light:#f0d48d;--black:#f4f6fa;
+      --sidebar:#07172f;--panel:#ffffff;--panel-light:#17385f;
+      --border:#e3e8f0;--white:#172238;--muted:#68778d;--green:#168653;
+    }
+    body{font-family:"DM Sans",Arial,sans-serif;color:var(--white)}
+    .sidebar{border-right:1px solid rgba(255,255,255,.08)}
+    .brand-subtitle{color:#aab8ca}
+    .nav-label{color:#9aa9bc}
+    .nav-item{color:#d5deea;border-radius:9px;min-height:42px}
+    .nav-item:hover{background:#17385f;color:#fff}
+    .nav-item.active{background:rgba(214,173,85,.16);color:#f0d48d;border-left:3px solid var(--gold)}
+    .topbar{background:#fff;color:#172238;border-bottom:1px solid var(--border);box-shadow:0 3px 12px rgba(8,24,48,.035)}
+    .account-label{color:#68778d}
+    .signout{border-color:#d9e0e9;color:#17385f;border-radius:8px}
+    .signout:hover{background:#f2f5f9}
+    .menu-toggle{color:#17385f}
+    .welcome{background:radial-gradient(circle at 92% 15%,rgba(214,173,85,.2),transparent 34%),linear-gradient(120deg,#0b2342,#17385f);border:1px solid #24486f;border-radius:16px;box-shadow:0 12px 30px rgba(8,24,48,.09)}
+    .welcome p{color:#d5dfeb}
+    .section-heading h2{color:#102b50}
+    .stat-card,.action-card,.panel{border-color:var(--border);border-radius:13px;box-shadow:0 5px 18px rgba(8,24,48,.035)}
+    .stat-value{color:#a77b28}
+    .stat-label{color:#68778d}
+    .stat-note{color:#8793a5}
+    .action-card{color:#172238;background:#fff}
+    .action-card:hover{border-color:var(--gold);box-shadow:0 9px 24px rgba(8,24,48,.08)}
+    .action-card .action-icon{color:#b48732}
+    .panel h3{color:#102b50}
+    .empty-state h3{color:#a77b28}
+    .feature-status{color:#8a651e;border-color:#ead9b5;background:#fff8e9}
+    .feature-list div,.profile-detail{background:#f6f8fb;border:1px solid var(--border);color:#43516a}
+    .form-field label{color:#43516a}
+    .form-field input,.form-field select,.form-field textarea{background:#fff;color:#172238;border:1px solid #d5dde8;border-radius:8px}
+    .form-field select,.form-field textarea{background:#fff}
+    .form-field input:focus,.form-field select:focus,.form-field textarea:focus{border-color:#c89a3c;box-shadow:0 0 0 3px rgba(200,154,60,.15)}
+    .form-field input[readonly]{color:#68778d;background:#f0f3f7}
+    .field-help{color:#68778d}
+    .secondary-button{background:#fff;color:#17385f;border:1px solid #d5dde8;border-radius:8px}
+    .secondary-button:hover{border-color:var(--gold);background:#fffaf0}
+    .readonly-note{border:1px solid #ead9b5;background:#fff9ed;color:#715820;border-radius:9px}
+    .property-card{background:#fff;border:1px solid var(--border);border-radius:13px}
+    .property-card h3{color:#17385f}
+    .property-card p{color:#526176}
+    .property-card-actions button{border-radius:8px}
+    #loading{color:#a77b28}
+    #error{border-color:#ead9b5}
+    button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(200,154,60,.55);outline-offset:2px}
+    @media(max-width:700px){
+      .topbar{padding:0 16px}
+      .content{padding:20px 16px}
+      .welcome{padding:23px}
+      .stats-grid,.actions-grid{gap:11px}
+      .stat-card{padding:15px;min-height:120px}
+      .stat-value{font-size:22px}
+      .section-heading{align-items:flex-start;flex-wrap:wrap}
+    }
   </style>
 </head>
 <body>
