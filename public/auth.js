@@ -36,7 +36,7 @@ return token;
 }
 let currentMode = "signin";
 let currentEmail = "";
-let currentFullName = "";
+let currentFullName = "";\nlet requestedAccountRole = "tenant";\nlet requestedLandlordType = "individual";
 let pendingPassword = "";
 
 const styles = `
@@ -82,6 +82,23 @@ const styles = `
   background: #fff;
   color: #111;
   font-size: 15px;
+}
+#rc-auth-box select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 13px;
+  margin: 8px 0;
+  border: 1px solid #555;
+  border-radius: 6px;
+  background: #fff;
+  color: #111;
+  font-size: 15px;
+}
+#rc-auth-role-help {
+  margin: 2px 0 8px;
+  color: #cbd5e1;
+  font-size: 12px;
+  text-align: left;
 }
 #rc-auth-box button {
   cursor: pointer;
@@ -179,7 +196,23 @@ function renderAuth(mode = "signin") {
       <form id="rc-auth-form">
         ${
           mode === "signup"
-            ? '<input id="rc-auth-name" type="text" placeholder="Full name" autocomplete="name" required minlength="2">'
+            ? `
+              <input id="rc-auth-name" type="text" placeholder="Full name" autocomplete="name" required minlength="2">
+              <label for="rc-auth-role" style="display:block;text-align:left;color:#f8fafc;margin-top:8px;">I want to join as</label>
+              <select id="rc-auth-role" required>
+                <option value="tenant">Tenant / Guest — find accommodation</option>
+                <option value="landlord">Landlord / Property Owner — list a property</option>
+              </select>
+              <p id="rc-auth-role-help">You can contact property owners and manage your rental enquiries.</p>
+              <div id="rc-landlord-type-wrap" hidden>
+                <label for="rc-landlord-type" style="display:block;text-align:left;color:#f8fafc;margin-top:8px;">Landlord account type</label>
+                <select id="rc-landlord-type">
+                  <option value="individual">Individual owner</option>
+                  <option value="agency">Property agency</option>
+                </select>
+                <p id="rc-auth-role-help">Your profile starts as unverified. Verification can be completed later.</p>
+              </div>
+            `
             : ""
         }
 
@@ -222,6 +255,14 @@ function renderAuth(mode = "signin") {
     .addEventListener("click", () => {
       renderAuth(currentMode === "signin" ? "signup" : "signin");
     });
+
+  const roleSelect = document.getElementById("rc-auth-role");
+  const landlordTypeWrap = document.getElementById("rc-landlord-type-wrap");
+  if (roleSelect && landlordTypeWrap) {
+    roleSelect.addEventListener("change", () => {
+      landlordTypeWrap.hidden = roleSelect.value !== "landlord";
+    });
+  }
   const forgotButton = document.getElementById("rc-auth-forgot");
 
   if (forgotButton) {
@@ -353,14 +394,34 @@ async function handleVerification(event) {
         );
       }
 
-      pendingPassword = "";
+      const token = await getAuthToken();
+      const accountResponse = await fetch("/api/account/ensure", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          full_name: currentFullName,
+          role: requestedAccountRole,
+          account_type: requestedLandlordType
+        })
+      });
+      const accountData = await accountResponse.json();
+      if (!accountResponse.ok || !accountData.success) {
+        throw new Error(accountData.message || "Your account could not be prepared.");
+      }
 
-      showMessage("Email verified. You can now sign in.");
+      pendingPassword = "";
+      await updateAuthNavigation();
+      showMessage(accountData.account?.role === "landlord"
+        ? "Email verified. Your landlord account is ready."
+        : "Email verified. Your tenant account is ready.");
     } else {
       showMessage("Email verified. Please sign in.");
     }
 
-    setTimeout(() => renderAuth("signin"), 1800);
+    setTimeout(() => { closeAuth(); window.location.reload(); }, 1800);
 
   } catch (error) {
     console.error("Email verification error:", error);
@@ -539,6 +600,12 @@ async function handleSubmit(event) {
     if (currentMode === "signup") {
       const name = document.getElementById("rc-auth-name").value.trim();
       currentFullName = name;
+      requestedAccountRole = document.getElementById("rc-auth-role").value === "landlord"
+        ? "landlord"
+        : "tenant";
+      requestedLandlordType = requestedAccountRole === "landlord"
+        ? (document.getElementById("rc-landlord-type").value || "individual")
+        : "individual";
 
       result = await auth.signUp.email({
         name,
