@@ -50,9 +50,12 @@ function getS3Client() {
 
     for (const name of required) {
       if (!process.env[name]) {
-        throw new Error(
-          `Missing storage environment variable: ${name}`
+        const error = new Error(
+          "Property photo storage is not configured yet. Other preview features remain available."
         );
+        error.statusCode = 503;
+        error.code = "STORAGE_NOT_CONFIGURED";
+        throw error;
       }
     }
 
@@ -2117,9 +2120,16 @@ app.use((error, req, res, next) => {
     });
   }
 
-  res.status(500).json({
+  const statusCode = Number.isInteger(error.statusCode) &&
+    error.statusCode >= 400 && error.statusCode <= 599
+      ? error.statusCode
+      : 500;
+
+  res.status(statusCode).json({
     success: false,
-    message: "An unexpected server error occurred."
+    message: statusCode === 503
+      ? error.message
+      : "An unexpected server error occurred."
   });
 });
 
