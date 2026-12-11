@@ -2143,7 +2143,7 @@ await loadDashboardSummary();
 
     const sectionInfo = {
       gps:{title:"GPS & LOCATIONS",icon:"◎",heading:"Property Location Management",description:"Pinpoint your property's physical location using GPS, an interactive map or manual address search.",features:["Use current GPS location","Interactive movable map pin","Latitude and longitude","Search by street or suburb","Satellite and standard map views","Nearby landmarks","Google Maps directions","Approximate public location controls"]},
-      enquiries:{title:"ENQUIRIES",icon:"✉",heading:"Prospective Tenant Enquiries",description:"Manage messages and questions from people interested in your properties.",features:["View incoming enquiries","Respond to prospective tenants","Track enquiry status","Contact tenants through WhatsApp","Receive new enquiry notifications"]},
+      enquiries:{title:"MESSAGES & ENQUIRIES",icon:"✉",heading:"Conversations with Prospective Tenants and Guests",description:"Reply to people interested in your properties and keep every conversation connected to its listing.",features:["Private property-linked conversations","Reply to tenant and traveller questions","See your recent conversations","Keep messages in one secure inbox","Continue conversations from any device"]},
       viewings:{title:"VIEWING REQUESTS",icon:"▣",heading:"Property Viewing Calendar",description:"Manage appointments with prospective tenants.",features:["View requested appointments","Approve or reject requests","Reschedule viewings","Calendar overview","Viewing reminders"]},
       applications:{title:"RENTAL APPLICATIONS",icon:"▤",heading:"Manage Rental Applications",description:"Review prospective tenants and track their application progress.",features:["View submitted applications","Review applicant information","Track application progress","Update application status","Manage application documents"]},
       tenants:{title:"MY TENANTS",icon:"♙",heading:"Tenant Management",description:"Keep your tenant information and tenancy records organised.",features:["Tenant contact details","Property occupancy records","Tenancy start and end dates","Rental agreement information","Tenant communication"]},
@@ -2184,8 +2184,8 @@ await loadDashboardSummary();
 
   if (info && page !== "properties" && page !== "add-property" && page !== "profile") {
     selectedSection.innerHTML = `
-      <div class="section-heading"><div><h2>${info.heading}</h2><p>${info.description}</p></div><span class="feature-status">FEATURE IN DEVELOPMENT</span></div>
-      <div class="panel empty-state"><div class="empty-icon">${info.icon}</div><h3>${info.heading}</h3><p>This section is part of your RENTAL CONNECT SA landlord management system. We will connect it to your database and make its functions operational during the development stages.</p><span class="feature-status">DATABASE CONNECTION COMING NEXT</span></div>
+      <div class="section-heading"><div><h2>${info.heading}</h2><p>\${info.description}</p></div>\${page === "enquiries" ? '<a class="gold-button" href="/messages.html">OPEN SECURE MESSAGES</a>' : '<span class="feature-status">FEATURE IN DEVELOPMENT</span>'}</div>
+      <div class="panel empty-state"><div class="empty-icon">${info.icon}</div><h3>${info.heading}</h3><p>\${page === "enquiries" ? "Your secure messaging inbox is ready. Open it to read and reply to people who contact you about your properties." : "This section is part of your RENTAL CONNECT SA landlord management system. We will connect it to your database and make its functions operational during the development stages."}</p><span class="feature-status">DATABASE CONNECTION COMING NEXT</span></div>
       <div class="panel"><h3>Planned features</h3><div class="feature-list">${info.features.map(feature => `<div>✓ &nbsp; ${feature}</div>`).join("")}</div></div>
     `;
   }
