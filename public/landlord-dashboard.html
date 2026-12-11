@@ -2284,7 +2284,7 @@ await loadDashboardSummary();
   if (info && page !== "properties" && page !== "add-property" && page !== "profile") {
     selectedSection.innerHTML = `
       <div class="section-heading"><div><h2>${info.heading}</h2><p>\${info.description}</p></div>\${page === "enquiries" ? '<a class="gold-button" href="/messages.html">OPEN SECURE MESSAGES</a>' : '<span class="feature-status">FEATURE IN DEVELOPMENT</span>'}</div>
-      <div class="panel empty-state"><div class="empty-icon">${info.icon}</div><h3>${info.heading}</h3><p>\${page === "enquiries" ? "Your secure messaging inbox is ready. Open it to read and reply to people who contact you about your properties." : "This section is part of your RENTAL CONNECT SA landlord management system. We will connect it to your database and make its functions operational during the development stages."}</p><span class="feature-status">DATABASE CONNECTION COMING NEXT</span></div>
+      <div class="panel empty-state"><div class="empty-icon">${info.icon}</div><h3>${info.heading}</h3><p>\${page === "enquiries" ? "Your secure messaging inbox is ready. Open it to read and reply to people who contact you about your properties." : "This section is part of your RENTAL CONNECT SA landlord management system. We will connect it to your database and make its functions operational during the development stages."}</p>${page === "enquiries" ? '<span class="feature-status">SECURE MESSAGING AVAILABLE</span>' : '<span class="feature-status">DATABASE CONNECTION COMING NEXT</span>'}</div>
       <div class="panel"><h3>Planned features</h3><div class="feature-list">${info.features.map(feature => `<div>✓ &nbsp; ${feature}</div>`).join("")}</div></div>
     `;
   }
