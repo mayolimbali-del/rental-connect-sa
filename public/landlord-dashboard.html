@@ -1346,6 +1346,60 @@ async function loadDashboardSummary() {
   }
 }
 
+    async function loadLandlordEnquiries() {
+      const section = document.getElementById("page-enquiries");
+      if (!section) return;
+      const panel = document.getElementById("landlordEnquiriesPanel");
+      if (!panel) return;
+      panel.innerHTML = '<p>Loading property enquiries...</p>';
+      try {
+        const result = await propertyAPI("/api/landlord/enquiries");
+        const enquiries = result.enquiries || [];
+        if (!enquiries.length) {
+          panel.innerHTML = '<div class="empty-state"><h3>No enquiries yet</h3><p>Messages sent through enquiry forms for your properties will appear here. Tenants can also chat with you directly through your secure inbox.</p></div>';
+          return;
+        }
+        panel.innerHTML = enquiries.map(item => {
+          const received = item.created_at ? new Date(item.created_at).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" }) : "";
+          const actions = item.status === "new"
+            ? `<button class="gold-button" type="button" data-enquiry-status="replied" data-id="${escapeHTML(item.id)}">MARK REPLIED</button><button class="danger-button" type="button" data-enquiry-status="closed" data-id="${escapeHTML(item.id)}">CLOSE</button>`
+            : item.status === "replied"
+              ? `<button class="secondary-button" type="button" data-enquiry-status="closed" data-id="${escapeHTML(item.id)}">CLOSE ENQUIRY</button>`
+              : "";
+          return `<article class="panel" style="margin-bottom:14px">
+            <div class="section-heading"><div><h3>${escapeHTML(item.property_title || "Property")}</h3><p>${escapeHTML(item.property_city || "")}</p></div><span class="feature-status">${escapeHTML(item.status || "new")}</span></div>
+            <p><strong>Tenant:</strong> ${escapeHTML(item.tenant_name || "Tenant")}</p>
+            <p><strong>Email:</strong> ${escapeHTML(item.tenant_email || "Not provided")}</p>
+            <p><strong>Phone:</strong> ${escapeHTML(item.tenant_phone || "Not provided")}</p>
+            <p><strong>Enquiry:</strong> ${escapeHTML(item.message || "")}</p>
+            <p class="feature-status">Received ${escapeHTML(received)}</p>
+            <div class="profile-form-actions">${actions}</div>
+          </article>`;
+        }).join("");
+        panel.querySelectorAll("button[data-enquiry-status]").forEach(button => {
+          button.addEventListener("click", async () => {
+            const nextStatus = button.dataset.enquiryStatus;
+            if (!window.confirm(`Change this enquiry to "${nextStatus}"?`)) return;
+            button.disabled = true;
+            try {
+              await propertyAPI(`/api/landlord/enquiries/${encodeURIComponent(button.dataset.id)}/status`, {
+                method: "PATCH",
+                body: JSON.stringify({ status: nextStatus })
+              });
+              await loadLandlordEnquiries();
+              await loadDashboardSummary();
+            } catch (error) {
+              alert(error.message || "Could not update this enquiry.");
+              button.disabled = false;
+            }
+          });
+        });
+      } catch (error) {
+        panel.innerHTML = `<div class="empty-state"><h3>Could not load enquiries</h3><p>${escapeHTML(error.message)}</p><button class="secondary-button" id="retryLandlordEnquiries" type="button">TRY AGAIN</button></div>`;
+        document.getElementById("retryLandlordEnquiries")?.addEventListener("click", loadLandlordEnquiries);
+      }
+    }
+
     async function loadViewingRequests() {
       const section = document.getElementById("page-viewings");
       if (!section) return;
@@ -2369,25 +2423,21 @@ await loadDashboardSummary();
     if (page === "enquiries") {
       selectedSection.innerHTML = `
         <div class="section-heading">
-          <div><h2>${info.heading}</h2><p>${info.description}</p></div>
+          <div><h2>${info.heading}</h2><p>Manage property enquiries and continue private conversations with prospective tenants.</p></div>
           <a class="gold-button" href="/messages.html">OPEN SECURE MESSAGES</a>
         </div>
-        <div class="panel empty-state">
-          <div class="empty-icon">${info.icon}</div>
-          <h3>Your property conversations, all in one place</h3>
-          <p>Read enquiries from people interested in your listings, answer questions and keep each conversation connected to the property.</p>
-          <a class="gold-button" href="/messages.html">GO TO MY INBOX</a>
-          <p class="feature-status">PRIVATE OWNER–TENANT MESSAGING</p>
+        <div class="panel">
+          <div class="section-heading"><div><h3>Property enquiries</h3><p>Review, mark as replied or close enquiries sent about your listings.</p></div><button class="secondary-button" id="refreshLandlordEnquiries" type="button">REFRESH</button></div>
+          <div id="landlordEnquiriesPanel" aria-live="polite"><p>Loading enquiries...</p></div>
         </div>
         <div class="panel">
-          <h3>Keep your response time strong</h3>
-          <div class="feature-list">
-            <div>✓ &nbsp; Reply to prospective tenants and guests</div>
-            <div>✓ &nbsp; See the property linked to each conversation</div>
-            <div>✓ &nbsp; Check unread messages from your dashboard</div>
-          </div>
+          <h3>Private owner–tenant messaging</h3>
+          <p>Use your secure inbox to chat directly with people interested in your properties.</p>
+          <a class="gold-button" href="/messages.html">GO TO MY INBOX</a>
         </div>
       `;
+      loadLandlordEnquiries();
+      document.getElementById("refreshLandlordEnquiries")?.addEventListener("click", loadLandlordEnquiries);
     } else {
       selectedSection.innerHTML = `
         <div class="section-heading"><div><h2>${info.heading}</h2><p>${info.description}</p></div><span class="feature-status">FEATURE IN DEVELOPMENT</span></div>
