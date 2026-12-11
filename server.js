@@ -2205,6 +2205,11 @@ app.post("/api/conversations/:id/messages", requireAuth, async (req, res, next) 
 // Serve public website
 app.use(express.static(path.join(__dirname, "dist")));
 
+app.get("/tenant", (req, res) => res.sendFile(path.join(__dirname, "dist", "index.html")));
+app.get("/tenant/dashboard", (req, res) => res.sendFile(path.join(__dirname, "dist", "tenant-dashboard.html")));
+app.get("/landlord", (req, res) => res.sendFile(path.join(__dirname, "dist", "landlord-portal.html")));
+app.get("/landlord/dashboard", (req, res) => res.sendFile(path.join(__dirname, "dist", "landlord-dashboard.html")));
+app.get("/admin", (req, res) => res.sendFile(path.join(__dirname, "dist", "admin.html")));
 // Handle unknown routes
 app.use((req, res) => {
   res.status(404).json({
