@@ -151,10 +151,8 @@ async function openConversation(conversation) {
 async function loadInbox() {
   try {
     token = await getToken();
-    const sessionResult = await auth.getSession();
-    const session = sessionResult?.data ?? sessionResult;
-    currentUserId = session?.user?.id || session?.user?.userId || null;
     const data = await api("/api/conversations");
+    currentUserId = data.user_id;
     window.rcConversations = data.conversations || [];
     renderConversationList(window.rcConversations);
 
