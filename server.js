@@ -166,6 +166,19 @@ async function requireAuth(req, res, next) {
   }
 }
 
+// Resolve the authenticated Neon user to the application's account record.
+async function getActiveAppUser(authUserId) {
+  const result = await pool.query(
+    `SELECT id, full_name, email, role, account_status
+     FROM public.users
+     WHERE auth_user_id = $1
+       AND account_status = 'active'
+     LIMIT 1`,
+    [authUserId]
+  );
+  return result.rows[0] || null;
+}
+
 // Require an active landlord account
 async function requireLandlord(req, res, next) {
   try {
@@ -1710,7 +1723,208 @@ app.get("/api/properties", async (req, res, next) => {
         await Promise.all(mediaResult.rows.map(async photo => [
           photo.property_id,
           await createPhotoUrl(photo.media_url)
-        ]))
+    // Ensure every authenticated visitor has an application account.
+app.post("/api/account/ensure", requireAuth, async (req, res, next) => {
+  let client;
+  try {
+    const fullName = typeof req.body.full_name === "string"
+      ? req.body.full_name.trim().slice(0, 120)
+      : "";
+    const email = typeof req.body.email === "string"
+      ? req.body.email.trim().toLowerCase().slice(0, 254)
+      : "";
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ success: false, message: "A valid email address is required." });
+    }
+
+    client = await pool.connect();
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [req.authUserId]);
+
+    let account = await client.query(
+      `SELECT id, full_name, email, role, account_status
+       FROM public.users
+       WHERE auth_user_id = $1
+       LIMIT 1
+       FOR UPDATE`,
+      [req.authUserId]
+    );
+
+    if (account.rows.length === 0) {
+      if (!fullName) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({ success: false, message: "Please provide your full name to create your account." });
+      }
+
+      account = await client.query(
+        `INSERT INTO public.users
+           (auth_user_id, full_name, email, role, account_status)
+         VALUES ($1, $2, $3, 'tenant', 'active')
+         RETURNING id, full_name, email, role, account_status`,
+        [req.authUserId, fullName, email]
+      );
+    }
+
+    await client.query("COMMIT");
+    return res.json({ success: true, account: account.rows[0] });
+  } catch (error) {
+    if (client) {
+      try { await client.query("ROLLBACK"); } catch (rollbackError) {
+        console.error("Account sync rollback failed:", rollbackError.message);
+      }
+    }
+    return next(error);
+  } finally {
+    if (client) client.release();
+  }
+});
+
+// Start a property-specific conversation between a signed-in visitor and its owner.
+app.post("/api/properties/:id/conversations", requireAuth, async (req, res, next) => {
+  try {
+    if (!isValidUuid(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid property ID." });
+    }
+    const user = await getActiveAppUser(req.authUserId);
+    if (!user) {
+      return res.status(403).json({ success: false, message: "Please complete your account setup before messaging." });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO public.conversations
+         (property_id, property_title, tenant_id, landlord_id)
+       SELECT p.id, p.title, $2, p.landlord_id
+       FROM public.properties p
+       WHERE p.id = $1
+         AND LOWER(COALESCE(p.listing_status, '')) = 'published'
+         AND p.landlord_id <> $2
+       ON CONFLICT (property_id, tenant_id)
+         WHERE property_id IS NOT NULL
+       DO UPDATE SET updated_at = public.conversations.updated_at
+       RETURNING id, property_id, property_title`,
+      [req.params.id, user.id]
+    );
+
+    if (!result.rows.length) {
+      return res.status(404).json({ success: false, message: "This listing is unavailable or cannot be contacted." });
+    }
+    return res.status(201).json({ success: true, conversation: result.rows[0] });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// List conversations for the signed-in tenant or landlord.
+app.get("/api/conversations", requireAuth, async (req, res, next) => {
+  try {
+    const user = await getActiveAppUser(req.authUserId);
+    if (!user) return res.status(403).json({ success: false, message: "Please complete your account setup before messaging." });
+
+    const result = await pool.query(
+      `SELECT
+         c.id,
+         c.property_id,
+         c.property_title,
+         c.updated_at,
+         other.full_name AS other_user_name,
+         (SELECT m.body FROM public.messages m
+          WHERE m.conversation_id = c.id
+          ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_message,
+         (SELECT m.created_at FROM public.messages m
+          WHERE m.conversation_id = c.id
+          ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_message_at,
+         (SELECT COUNT(*)::int FROM public.messages m
+          WHERE m.conversation_id = c.id
+            AND m.sender_id <> $1
+            AND m.read_at IS NULL) AS unread_count
+       FROM public.conversations c
+       JOIN public.users other
+         ON other.id = CASE WHEN c.tenant_id = $1 THEN c.landlord_id ELSE c.tenant_id END
+       WHERE c.tenant_id = $1 OR c.landlord_id = $1
+       ORDER BY c.updated_at DESC
+       LIMIT 100`,
+      [user.id]
+    );
+
+    return res.json({ success: true, conversations: result.rows });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Read messages only when the signed-in user is a conversation participant.
+app.get("/api/conversations/:id/messages", requireAuth, async (req, res, next) => {
+  try {
+    if (!isValidUuid(req.params.id)) return res.status(400).json({ success: false, message: "Invalid conversation ID." });
+    const user = await getActiveAppUser(req.authUserId);
+    if (!user) return res.status(403).json({ success: false, message: "Please complete your account setup before messaging." });
+
+    const access = await pool.query(
+      `SELECT id FROM public.conversations
+       WHERE id = $1 AND (tenant_id = $2 OR landlord_id = $2)`,
+      [req.params.id, user.id]
+    );
+    if (!access.rows.length) return res.status(404).json({ success: false, message: "Conversation not found." });
+
+    await pool.query(
+      `UPDATE public.messages
+       SET read_at = NOW()
+       WHERE conversation_id = $1
+         AND sender_id <> $2
+         AND read_at IS NULL`,
+      [req.params.id, user.id]
+    );
+
+    const result = await pool.query(
+      `SELECT m.id, m.sender_id, m.body, m.created_at, m.read_at,
+              u.full_name AS sender_name
+       FROM public.messages m
+       JOIN public.users u ON u.id = m.sender_id
+       WHERE m.conversation_id = $1
+       ORDER BY m.created_at DESC, m.id DESC
+       LIMIT 100`,
+      [req.params.id]
+    );
+
+    return res.json({ success: true, messages: result.rows.reverse() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Send a plain-text message after verifying conversation membership.
+app.post("/api/conversations/:id/messages", requireAuth, async (req, res, next) => {
+  try {
+    if (!isValidUuid(req.params.id)) return res.status(400).json({ success: false, message: "Invalid conversation ID." });
+    const user = await getActiveAppUser(req.authUserId);
+    if (!user) return res.status(403).json({ success: false, message: "Please complete your account setup before messaging." });
+
+    const body = typeof req.body.body === "string" ? req.body.body.trim() : "";
+    if (!body || body.length > 4000) {
+      return res.status(400).json({ success: false, message: "Messages must contain between 1 and 4,000 characters." });
+    }
+
+    const access = await pool.query(
+      `SELECT id FROM public.conversations
+       WHERE id = $1 AND (tenant_id = $2 OR landlord_id = $2)`,
+      [req.params.id, user.id]
+    );
+    if (!access.rows.length) return res.status(404).json({ success: false, message: "Conversation not found." });
+
+    const result = await pool.query(
+      `INSERT INTO public.messages (conversation_id, sender_id, body)
+       VALUES ($1, $2, $3)
+       RETURNING id, sender_id, body, created_at, read_at`,
+      [req.params.id, user.id, body]
+    );
+    return res.status(201).json({ success: true, message: result.rows[0] });
+  } catch (error) {
+    next(error);
+  }
+});
+
+    ]))
       );
     }
 
