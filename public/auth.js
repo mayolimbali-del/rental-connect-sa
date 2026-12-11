@@ -32,11 +32,6 @@ if (!token) {
   console.error("Token response did not contain a recognised token.");
   throw new Error("No authentication token was returned.");
 }
-const tokenPayload = JSON.parse(
-  atob(token.split(".")[1])
-);
-
-console.log("Neon Auth token issuer:", tokenPayload.iss);
 return token;
 }
 let currentMode = "signin";
