@@ -206,6 +206,25 @@ async function requireAdmin(req, res, next) {
   }
 }
 
+// Verify the private owner-link cookie for administrator actions.
+function constantTimeSecretMatch(candidate, expected) {
+  if (typeof candidate !== "string" || typeof expected !== "string" || !candidate || !expected) return false;
+  const a = Buffer.from(candidate);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+function requireOwnerAdmin(req, res, next) {
+  const expected = process.env.OWNER_ADMIN_SECRET;
+  const cookieHeader = req.headers.cookie || "";
+  const match = cookieHeader.match(/(?:^|;\\s*)rcsa_owner=([^;]+)/);
+  const candidate = match ? decodeURIComponent(match[1]) : "";
+  if (!expected || !constantTimeSecretMatch(candidate, expected)) {
+    return res.status(401).json({ success: false, message: "Open your private administrator link to access this dashboard." });
+  }
+  next();
+}
+
 // Require an active landlord account
 async function requireLandlord(req, res, next) {
   try {
@@ -1988,7 +2007,7 @@ app.post("/api/account/ensure", requireAuth, async (req, res, next) => {
 
 
 // Administrator activity monitoring and moderation.
-app.get("/api/admin/activity", requireAuth, requireAdmin, async (req, res, next) => {
+app.get("/api/admin/activity", requireOwnerAdmin, async (req, res, next) => {
   try {
     const [enquiries, viewings, stays, conversations] = await Promise.all([
       pool.query(`SELECT e.id, e.message, e.status, e.created_at, p.title AS property_title,
@@ -2030,7 +2049,7 @@ app.get("/api/admin/activity", requireAuth, requireAdmin, async (req, res, next)
 });
 
 // "Delete" is a reversible administrative archive: retain linked records for audit/history.
-app.delete("/api/admin/users/:id", requireAuth, requireAdmin, async (req, res, next) => {
+app.delete("/api/admin/users/:id", requireOwnerAdmin, async (req, res, next) => {
   try {
     if (!isValidUuid(req.params.id)) return res.status(400).json({ success: false, message: "Invalid member ID." });
     if (req.params.id === req.adminUser.id) return res.status(400).json({ success: false, message: "You cannot close your own administrator account." });
@@ -2041,7 +2060,7 @@ app.delete("/api/admin/users/:id", requireAuth, requireAdmin, async (req, res, n
   } catch (error) { next(error); }
 });
 
-app.delete("/api/admin/properties/:id", requireAuth, requireAdmin, async (req, res, next) => {
+app.delete("/api/admin/properties/:id", requireOwnerAdmin, async (req, res, next) => {
   try {
     if (!isValidUuid(req.params.id)) return res.status(400).json({ success: false, message: "Invalid property ID." });
     const result = await pool.query(`UPDATE public.properties SET listing_status = 'removed', updated_at = NOW()
@@ -2051,7 +2070,7 @@ app.delete("/api/admin/properties/:id", requireAuth, requireAdmin, async (req, r
   } catch (error) { next(error); }
 });
 
-app.patch("/api/admin/stay-requests/:id/status", requireAuth, requireAdmin, async (req, res, next) => {
+app.patch("/api/admin/stay-requests/:id/status", requireOwnerAdmin, async (req, res, next) => {
   try {
     if (!isValidUuid(req.params.id)) return res.status(400).json({ success: false, message: "Invalid stay request ID." });
     const status = typeof req.body.status === "string" ? req.body.status.trim().toLowerCase() : "";
@@ -2065,7 +2084,7 @@ app.patch("/api/admin/stay-requests/:id/status", requireAuth, requireAdmin, asyn
 });
 
 // Administrator overview and platform management APIs.
-app.get("/api/admin/overview", requireAuth, requireAdmin, async (req, res, next) => {
+app.get("/api/admin/overview", requireOwnerAdmin, async (req, res, next) => {
   try {
     const [counts, users, properties] = await Promise.all([
       pool.query(`SELECT
@@ -2090,7 +2109,7 @@ app.get("/api/admin/overview", requireAuth, requireAdmin, async (req, res, next)
   } catch (error) { next(error); }
 });
 
-app.patch("/api/admin/users/:id/status", requireAuth, requireAdmin, async (req, res, next) => {
+app.patch("/api/admin/users/:id/status", requireOwnerAdmin, async (req, res, next) => {
   try {
     if (!isValidUuid(req.params.id)) return res.status(400).json({ success:false, message:"Invalid user ID." });
     const status = req.body.status;
@@ -2111,7 +2130,7 @@ app.patch("/api/admin/users/:id/status", requireAuth, requireAdmin, async (req, 
   } catch (error) { next(error); }
 });
 
-app.patch("/api/admin/properties/:id/status", requireAuth, requireAdmin, async (req, res, next) => {
+app.patch("/api/admin/properties/:id/status", requireOwnerAdmin, async (req, res, next) => {
   try {
     if (!isValidUuid(req.params.id)) return res.status(400).json({ success:false, message:"Invalid property ID." });
     const status = req.body.status;
@@ -2128,14 +2147,14 @@ app.patch("/api/admin/properties/:id/status", requireAuth, requireAdmin, async (
   } catch (error) { next(error); }
 });
 
-app.get("/api/admin/landlord-applications", requireAuth, requireAdmin, async (req, res, next) => {
+app.get("/api/admin/landlord-applications", requireOwnerAdmin, async (req, res, next) => {
   try {
     const result = await pool.query("SELECT u.id, u.full_name, u.email, u.created_at, lp.account_type, lp.business_name, lp.verification_status FROM public.users u INNER JOIN public.landlord_profiles lp ON lp.user_id = u.id WHERE u.role = 'landlord' AND u.account_status = 'active' AND lp.verification_status IN ('pending', 'unverified') ORDER BY u.created_at ASC LIMIT 100");
     return res.json({ success: true, applications: result.rows });
   } catch (error) { next(error); }
 });
 
-app.patch("/api/admin/landlord-applications/:id/status", requireAuth, requireAdmin, async (req, res, next) => {
+app.patch("/api/admin/landlord-applications/:id/status", requireOwnerAdmin, async (req, res, next) => {
   try {
     if (!isValidUuid(req.params.id)) return res.status(400).json({ success: false, message: "Invalid landlord account ID." });
     const status = req.body.status;
@@ -2407,6 +2426,23 @@ app.post("/api/conversations/:id/messages", requireAuth, async (req, res, next) 
 // ==========================================
 // WEBSITE
 // ==========================================
+
+// Exchange the private owner URL for a short-lived, HttpOnly browser session.
+app.get("/owner/:token", (req, res) => {
+  const expected = process.env.OWNER_ADMIN_SECRET;
+  if (!expected || !constantTimeSecretMatch(req.params.token, expected)) {
+    return res.status(404).send("Page not found.");
+  }
+  res.set("Cache-Control", "no-store");
+  res.set("Referrer-Policy", "no-referrer");
+  res.set("Set-Cookie", `rcsa_owner=${encodeURIComponent(expected)}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=28800`);
+  return res.redirect(302, "/admin");
+});
+
+app.post("/api/admin/logout", (req, res) => {
+  res.set("Set-Cookie", "rcsa_owner=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0");
+  res.json({ success: true });
+});
 
 // Serve public website
 app.use(express.static(path.join(__dirname, "dist")));
