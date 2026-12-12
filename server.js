@@ -2587,7 +2587,8 @@ app.use(express.static(path.join(__dirname, "dist")));
 
 app.get("/tenant", (req, res) => res.sendFile(path.join(__dirname, "dist", "index.html")));
 app.get("/tenant/dashboard", (req, res) => res.sendFile(path.join(__dirname, "dist", "tenant-dashboard.html")));
-app.get("/landlord", (req, res) => res.sendFile(path.join(__dirname, "dist", "landlord-portal.html")));
+app.get("/become-a-landlord", (req, res) => res.sendFile(path.join(__dirname, "dist", "landlord-portal.html")));
+app.get("/landlord", (req, res) => res.redirect(301, "/become-a-landlord"));
 app.get("/landlord/dashboard", (req, res) => res.sendFile(path.join(__dirname, "dist", "landlord-dashboard.html")));
 app.get("/admin", (req, res) => res.sendFile(path.join(__dirname, "dist", "admin.html")));
 // Handle unknown routes
