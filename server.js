@@ -2152,7 +2152,6 @@ app.get("/api/admin/activity", requireOwnerAdmin, async (req, res, next) => {
 app.delete("/api/admin/users/:id", requireOwnerAdmin, async (req, res, next) => {
   try {
     if (!isValidUuid(req.params.id)) return res.status(400).json({ success: false, message: "Invalid member ID." });
-    if (req.params.id === req.adminUser.id) return res.status(400).json({ success: false, message: "You cannot close your own administrator account." });
     const result = await pool.query(`UPDATE public.users SET account_status = 'closed', updated_at = NOW()
       WHERE id = $1 AND role <> 'admin' RETURNING id, full_name, account_status`, [req.params.id]);
     if (!result.rows.length) return res.status(404).json({ success: false, message: "Member not found or protected administrator account." });
@@ -2235,9 +2234,6 @@ app.patch("/api/admin/users/:id/status", requireOwnerAdmin, async (req, res, nex
     const status = req.body.status;
     if (!["active", "suspended", "closed"].includes(status)) {
       return res.status(400).json({ success:false, message:"Choose a valid account status." });
-    }
-    if (req.params.id === req.adminUser.id) {
-      return res.status(400).json({ success:false, message:"You cannot change your own administrator account status here." });
     }
     const result = await pool.query(
       `UPDATE public.users SET account_status = $1, updated_at = NOW()
