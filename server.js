@@ -2006,6 +2006,62 @@ app.post("/api/account/ensure", requireAuth, async (req, res, next) => {
 });
 
 
+// Public landlord/host contact form. Messages are visible only in the private Admin dashboard.
+const landlordContactAttempts = new Map();
+app.post("/api/landlord-contact", async (req, res, next) => {
+  try {
+    const ip = req.ip || req.socket.remoteAddress || "unknown";
+    const now = Date.now();
+    const recent = (landlordContactAttempts.get(ip) || []).filter(time => now - time < 15 * 60 * 1000);
+    if (recent.length >= 5) return res.status(429).json({ success: false, message: "Please wait a little before sending another message." });
+    const name = typeof req.body.name === "string" ? req.body.name.trim().slice(0, 120) : "";
+    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase().slice(0, 254) : "";
+    const phone = typeof req.body.phone === "string" ? req.body.phone.trim().slice(0, 40) : "";
+    const message = typeof req.body.message === "string" ? req.body.message.trim().slice(0, 5000) : "";
+    if (name.length < 2 || message.length < 10 || (!email && !phone)) {
+      return res.status(400).json({ success: false, message: "Please provide your name, a phone number or email address, and a message of at least 10 characters." });
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ success: false, message: "Please enter a valid email address." });
+    }
+    recent.push(now);
+    landlordContactAttempts.set(ip, recent);
+    await pool.query(
+      `INSERT INTO public.landlord_contact_messages (name, email, phone, message)
+       VALUES ($1, $2, $3, $4)`,
+      [name, email || null, phone || null, message]
+    );
+    return res.status(201).json({ success: true, message: "Your message has been sent to the RENTAL CONNECT SA Admin team." });
+  } catch (error) { next(error); }
+});
+
+// Private Admin inbox for messages from prospective landlords and hosts.
+app.get("/api/admin/landlord-contact-messages", requireOwnerAdmin, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, name, email, phone, message, status, created_at
+       FROM public.landlord_contact_messages
+       ORDER BY created_at DESC LIMIT 200`
+    );
+    return res.json({ success: true, messages: result.rows });
+  } catch (error) { next(error); }
+});
+app.patch("/api/admin/landlord-contact-messages/:id/status", requireOwnerAdmin, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const status = typeof req.body.status === "string" ? req.body.status.trim().toLowerCase() : "";
+    if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ success: false, message: "Invalid message ID." });
+    if (!["new", "handled"].includes(status)) return res.status(400).json({ success: false, message: "Choose a valid message status." });
+    const result = await pool.query(
+      `UPDATE public.landlord_contact_messages SET status = $1
+       WHERE id = $2 RETURNING id, status`,
+      [status, id]
+    );
+    if (!result.rows.length) return res.status(404).json({ success: false, message: "Contact message not found." });
+    return res.json({ success: true, contact_message: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
 // Administrator activity monitoring and moderation.
 app.get("/api/admin/activity", requireOwnerAdmin, async (req, res, next) => {
   try {
@@ -2565,6 +2621,17 @@ app.use((error, req, res, next) => {
       : "An unexpected server error occurred."
   });
 });
+
+// Ensure the public landlord contact inbox exists before accepting requests.
+pool.query(`CREATE TABLE IF NOT EXISTS public.landlord_contact_messages (
+  id BIGSERIAL PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(254),
+  phone VARCHAR(40),
+  message TEXT NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'handled')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+)`).catch(error => console.error("Landlord contact inbox schema check failed:", error.message));
 
 // Start server
 const PORT = process.env.PORT || 3000;
