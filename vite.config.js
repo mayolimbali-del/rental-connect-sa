@@ -1,4 +1,3 @@
-
 const { defineConfig } = require("vite");
 const path = require("path");
 
@@ -13,6 +12,10 @@ module.exports = defineConfig({
       input: {
         main: path.resolve(__dirname, "public/index.html"),
         property: path.resolve(__dirname, "public/property.html"),
+        landlordPortal: path.resolve(
+          __dirname,
+          "public/landlord-portal.html"
+        ),
         landlordDashboard: path.resolve(
           __dirname,
           "public/landlord-dashboard.html"
