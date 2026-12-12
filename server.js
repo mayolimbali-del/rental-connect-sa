@@ -2010,14 +2010,14 @@ app.post("/api/account/ensure", requireAuth, async (req, res, next) => {
 app.get("/api/admin/activity", requireOwnerAdmin, async (req, res, next) => {
   try {
     const [enquiries, viewings, stays, conversations] = await Promise.all([
-      pool.query(`SELECT e.id, e.message, e.status, e.created_at, p.title AS property_title,
+      pool.query(`SELECT e.id, e.status, e.created_at, p.title AS property_title,
         u.full_name AS tenant_name, u.email AS tenant_email, l.full_name AS landlord_name
         FROM public.enquiries e
         JOIN public.properties p ON p.id = e.property_id
         JOIN public.users u ON u.id = e.tenant_id
         LEFT JOIN public.users l ON l.id = p.landlord_id
         ORDER BY e.created_at DESC LIMIT 100`),
-      pool.query(`SELECT v.id, v.requested_at, v.message, v.status, v.created_at,
+      pool.query(`SELECT v.id, v.requested_at, v.status, v.created_at,
         p.title AS property_title, u.full_name AS tenant_name, u.email AS tenant_email,
         l.full_name AS landlord_name
         FROM public.viewing_requests v
@@ -2025,7 +2025,7 @@ app.get("/api/admin/activity", requireOwnerAdmin, async (req, res, next) => {
         JOIN public.users u ON u.id = v.tenant_id
         LEFT JOIN public.users l ON l.id = p.landlord_id
         ORDER BY v.created_at DESC LIMIT 100`),
-      pool.query(`SELECT r.id, r.check_in, r.check_out, r.guests, r.message, r.status, r.created_at,
+      pool.query(`SELECT r.id, r.check_in, r.check_out, r.guests, r.status, r.created_at,
         p.title AS property_title, u.full_name AS guest_name, u.email AS guest_email,
         l.full_name AS landlord_name
         FROM public.stay_requests r
