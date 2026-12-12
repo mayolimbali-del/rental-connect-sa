@@ -585,6 +585,35 @@ app.get("/api/health", async (req, res) => {
   }
 });
 
+// Report landlord sign-in eligibility without exposing private profile data.
+app.get("/api/landlord/login-status", requireAuth, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT u.role, u.account_status, lp.verification_status
+       FROM public.users u
+       LEFT JOIN public.landlord_profiles lp ON lp.user_id = u.id
+       WHERE u.auth_user_id = $1
+       LIMIT 1`,
+      [req.authUserId]
+    );
+    if (!result.rows.length || result.rows[0].account_status !== "active") {
+      return res.status(403).json({ success: false, message: "This account is not active. Please contact support." });
+    }
+    const account = result.rows[0];
+    if (account.role !== "landlord") {
+      return res.json({ success: true, isLandlord: false, approved: false });
+    }
+    return res.json({
+      success: true,
+      isLandlord: true,
+      approved: account.verification_status === "verified",
+      verificationStatus: account.verification_status || "pending"
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Secure landlord account endpoint
 app.get(
   "/api/landlord/me",
