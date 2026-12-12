@@ -260,6 +260,7 @@
       <div class="nav-label">TENANT MANAGEMENT</div>
       <button class="nav-item" data-page="enquiries"><span class="nav-icon">✉</span> Enquiries</button>
       <button class="nav-item" data-page="viewings"><span class="nav-icon">▣</span> Viewing Requests</button>
+      <button class="nav-item" data-page="stay-requests"><span class="nav-icon">▦</span> Stay Bookings</button>
       <button class="nav-item" data-page="applications"><span class="nav-icon">▤</span> Applications</button>
       <button class="nav-item" data-page="tenants"><span class="nav-icon">♙</span> My Tenants</button>
       <div class="nav-label">PROPERTY FINANCES</div>
@@ -541,6 +542,7 @@
         <section class="page-section" id="page-gps"></section>
         <section class="page-section" id="page-enquiries"></section>
         <section class="page-section" id="page-viewings"></section>
+        <section class="page-section" id="page-stay-requests"></section>
         <section class="page-section" id="page-applications"></section>
         <section class="page-section" id="page-tenants"></section>
         <section class="page-section" id="page-payments"></section>
@@ -1465,6 +1467,38 @@ async function loadDashboardSummary() {
       }
     }
 
+    async function loadStayRequests() {
+      const section = document.getElementById("page-stay-requests");
+      if (!section) return;
+      section.innerHTML = `<div class="section-heading"><div><h2>Holiday stay requests</h2><p>Requests are not bookings until you accept them.</p></div><button class="secondary-button" id="refreshStayRequests" type="button">REFRESH</button></div><div class="panel" id="stayRequestsPanel" aria-live="polite"><p>Loading stay requests…</p></div>`;
+      document.getElementById("refreshStayRequests")?.addEventListener("click", loadStayRequests);
+      const panel = document.getElementById("stayRequestsPanel");
+      try {
+        const result = await propertyAPI("/api/landlord/stay-requests");
+        const requests = result.stay_requests || [];
+        if (!requests.length) { panel.innerHTML = '<div class="empty-state"><div class="empty-icon">▦</div><h3>No stay requests yet</h3><p>Guest date requests for your nightly-rate listings will appear here.</p></div>'; return; }
+        panel.innerHTML = requests.map(item => `<article class="panel" style="margin-bottom:14px">
+          <div class="section-heading"><div><h3>${escapeHTML(item.property_title || "Property")}</h3><p>${escapeHTML(item.property_city || "")}</p></div><span class="feature-status">${escapeHTML(item.status)}</span></div>
+          <p><strong>Check-in:</strong> ${escapeHTML(item.check_in)} &nbsp; <strong>Check-out:</strong> ${escapeHTML(item.check_out)}</p>
+          <p><strong>Guests:</strong> ${escapeHTML(item.guests)} &nbsp; <strong>Guest:</strong> ${escapeHTML(item.guest_name || "Guest")}</p>
+          <p><strong>Email:</strong> ${escapeHTML(item.guest_email || "Not provided")}</p>
+          ${item.guest_phone ? `<p><strong>Phone:</strong> ${escapeHTML(item.guest_phone)}</p>` : ""}
+          ${item.message ? `<p><strong>Message:</strong> ${escapeHTML(item.message)}</p>` : ""}
+          <div class="profile-form-actions">${item.status === "pending" ? `<button class="gold-button" type="button" data-stay-status="accepted" data-id="${escapeHTML(item.id)}">ACCEPT REQUEST</button><button class="danger-button" type="button" data-stay-status="declined" data-id="${escapeHTML(item.id)}">DECLINE</button>` : ""}</div>
+        </article>`).join("");
+        panel.querySelectorAll("button[data-stay-status]").forEach(button => button.addEventListener("click", async () => {
+          button.disabled = true;
+          try {
+            await propertyAPI("/api/landlord/stay-requests/" + encodeURIComponent(button.dataset.id) + "/status", {method:"PATCH",body:JSON.stringify({status:button.dataset.stayStatus})});
+            await loadStayRequests();
+          } catch(error) { alert(error.message || "Could not update this request."); button.disabled=false; }
+        }));
+      } catch(error) {
+        panel.innerHTML = `<div class="empty-state"><h3>Could not load stay requests</h3><p>${escapeHTML(error.message)}</p><button class="secondary-button" id="retryStayRequests" type="button">TRY AGAIN</button></div>`;
+        document.getElementById("retryStayRequests")?.addEventListener("click", loadStayRequests);
+      }
+    }
+
     function showPropertyMessage(message, isError = false) {
       if (!propertyMessage) return;
       propertyMessage.textContent = message;
@@ -2386,6 +2420,7 @@ await loadDashboardSummary();
       gps:{title:"GPS & LOCATIONS",icon:"◎",heading:"Property Location Management",description:"Pinpoint your property's physical location using GPS, an interactive map or manual address search.",features:["Use current GPS location","Interactive movable map pin","Latitude and longitude","Search by street or suburb","Satellite and standard map views","Nearby landmarks","Google Maps directions","Approximate public location controls"]},
       enquiries:{title:"MESSAGES & ENQUIRIES",icon:"✉",heading:"Conversations with Prospective Tenants and Guests",description:"Reply to people interested in your properties and keep every conversation connected to its listing.",features:["Private property-linked conversations","Reply to tenant and traveller questions","See your recent conversations","Keep messages in one secure inbox","Continue conversations from any device"]},
       viewings:{title:"VIEWING REQUESTS",icon:"▣",heading:"Property Viewing Calendar",description:"Manage appointments with prospective tenants.",features:["View requested appointments","Approve or reject requests","Reschedule viewings","Calendar overview","Viewing reminders"]},
+      "stay-requests":{title:"STAY BOOKINGS",icon:"▦",heading:"Holiday Stay Requests",description:"Review date requests from guests for your short-stay properties.",features:["Review requested check-in and check-out dates","See guest counts and messages","Accept or decline stay requests","Avoid overlapping confirmed stays"]},
       applications:{title:"RENTAL APPLICATIONS",icon:"▤",heading:"Manage Rental Applications",description:"Review prospective tenants and track their application progress.",features:["View submitted applications","Review applicant information","Track application progress","Update application status","Manage application documents"]},
       tenants:{title:"MY TENANTS",icon:"♙",heading:"Tenant Management",description:"Keep your tenant information and tenancy records organised.",features:["Tenant contact details","Property occupancy records","Tenancy start and end dates","Rental agreement information","Tenant communication"]},
       payments:{title:"RENTAL PAYMENTS",icon:"R",heading:"Rental Payment Management",description:"Track rental payments, outstanding balances and payment history.",features:["Record rental payments","Track outstanding rent","Payment history","Monthly rental summaries","Future secure payment integration"]},
@@ -2423,8 +2458,9 @@ await loadDashboardSummary();
 
   if (page === "properties") loadProperties();
   if (page === "viewings") loadViewingRequests();
+  if (page === "stay-requests") loadStayRequests();
 
-  if (info && page !== "properties" && page !== "add-property" && page !== "profile" && page !== "viewings") {
+  if (info && page !== "properties" && page !== "add-property" && page !== "profile" && page !== "viewings" && page !== "stay-requests") {
     if (page === "enquiries") {
       selectedSection.innerHTML = `
         <div class="section-heading">
