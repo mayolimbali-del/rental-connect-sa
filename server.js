@@ -2082,6 +2082,111 @@ app.patch("/api/admin/landlord-applications/:id/status", requireAuth, requireAdm
   } catch (error) { next(error); }
 });
 
+// Public availability lookup for a published property. Dates are returned as ISO strings.
+app.get("/api/properties/:id/availability", async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!isValidUuid(id)) return res.status(400).json({ success: false, message: "Invalid property ID." });
+    const property = await pool.query(
+      "SELECT id FROM public.properties WHERE id = $1 AND LOWER(COALESCE(listing_status,'')) = 'published'",
+      [id]
+    );
+    if (!property.rowCount) return res.status(404).json({ success: false, message: "Property not available." });
+    const result = await pool.query(
+      `SELECT unavailable_on::text AS date FROM public.property_unavailable_dates WHERE property_id = $1
+       UNION
+       SELECT d::date::text AS date
+       FROM public.stay_requests r
+       CROSS JOIN LATERAL generate_series(r.check_in, r.check_out - 1, interval '1 day') d
+       WHERE r.property_id = $1 AND r.status IN ('accepted')
+       ORDER BY date`,
+      [id]
+    );
+    return res.json({ success: true, unavailable_dates: result.rows.map(row => row.date) });
+  } catch (error) { next(error); }
+});
+
+// A signed-in guest can request dates; a request is not a confirmed booking.
+app.post("/api/properties/:id/stay-requests", requireAuth, async (req, res, next) => {
+  const { id } = req.params;
+  const checkIn = typeof req.body.check_in === "string" ? req.body.check_in : "";
+  const checkOut = typeof req.body.check_out === "string" ? req.body.check_out : "";
+  const guests = Number(req.body.guests || 1);
+  const message = typeof req.body.message === "string" ? req.body.message.trim().slice(0, 2000) : null;
+  const validDate = value => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T00:00:00Z"));
+  if (!isValidUuid(id) || !validDate(checkIn) || !validDate(checkOut) || checkOut <= checkIn || !Number.isInteger(guests) || guests < 1 || guests > 50) {
+    return res.status(400).json({ success: false, message: "Choose valid check-in and check-out dates and a guest count." });
+  }
+  try {
+    const user = await getActiveAppUser(req.authUserId);
+    if (!user || !["tenant", "landlord"].includes(user.role)) return res.status(403).json({ success: false, message: "Please sign in with a tenant or guest account to request a stay." });
+    const result = await pool.query(
+      `WITH target AS (
+         SELECT p.id, p.landlord_id, p.max_guests
+         FROM public.properties p
+         WHERE p.id = $1 AND p.listing_status = 'published'
+           AND p.nightly_rate IS NOT NULL AND p.landlord_id <> $2
+       )
+       INSERT INTO public.stay_requests (property_id, guest_id, check_in, check_out, guests, message)
+       SELECT id, $2, $3::date, $4::date, $5, $6 FROM target
+       WHERE (target.max_guests IS NULL OR $5 <= target.max_guests)
+         AND NOT EXISTS (
+           SELECT 1 FROM public.property_unavailable_dates u
+           WHERE u.property_id = target.id AND u.unavailable_on >= $3::date AND u.unavailable_on < $4::date
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM public.stay_requests r
+           WHERE r.property_id = target.id AND r.status = 'accepted'
+             AND r.check_in < $4::date AND r.check_out > $3::date
+         )
+       RETURNING id, property_id, check_in, check_out, guests, status, created_at`,
+      [id, user.id, checkIn, checkOut, guests, message]
+    );
+    if (!result.rowCount) return res.status(409).json({ success: false, message: "Those dates are unavailable, the property may not accept short stays, or the guest limit was exceeded." });
+    return res.status(201).json({ success: true, message: "Stay request sent. The host must confirm before it becomes a booking.", stay_request: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+// Landlords can review stay requests for their own published listings.
+app.get("/api/landlord/stay-requests", requireAuth, requireLandlord, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT r.id, r.property_id, r.check_in, r.check_out, r.guests, r.message, r.status, r.created_at,
+              p.title AS property_title, p.city AS property_city,
+              u.full_name AS guest_name, u.email AS guest_email, u.phone AS guest_phone
+       FROM public.stay_requests r
+       JOIN public.properties p ON p.id = r.property_id
+       JOIN public.users u ON u.id = r.guest_id
+       WHERE p.landlord_id = $1 ORDER BY r.check_in ASC, r.created_at DESC LIMIT 200`,
+      [req.landlord.user_id]
+    );
+    return res.json({ success: true, stay_requests: result.rows });
+  } catch (error) { next(error); }
+});
+
+app.patch("/api/landlord/stay-requests/:id/status", requireAuth, requireLandlord, async (req, res, next) => {
+  const status = typeof req.body.status === "string" ? req.body.status.trim().toLowerCase() : "";
+  if (!isValidUuid(req.params.id) || !["accepted", "declined", "cancelled", "completed"].includes(status)) {
+    return res.status(400).json({ success: false, message: "Invalid stay request or status." });
+  }
+  try {
+    const result = await pool.query(
+      `UPDATE public.stay_requests r SET status = $1, updated_at = NOW()
+       FROM public.properties p
+       WHERE r.id = $2 AND p.id = r.property_id AND p.landlord_id = $3
+       AND ( $1 <> 'accepted' OR NOT EXISTS (
+         SELECT 1 FROM public.stay_requests other
+         WHERE other.property_id = r.property_id AND other.id <> r.id AND other.status = 'accepted'
+           AND other.check_in < r.check_out AND other.check_out > r.check_in
+       ))
+       RETURNING r.id, r.status`,
+      [status, req.params.id, req.landlord.user_id]
+    );
+    if (!result.rowCount) return res.status(409).json({ success: false, message: "Request not found, or those dates overlap another confirmed stay." });
+    return res.json({ success: true, stay_request: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
 // Start a property-specific conversation between a signed-in visitor and its owner.
 app.post("/api/properties/:id/conversations", requireAuth, async (req, res, next) => {
   try {
