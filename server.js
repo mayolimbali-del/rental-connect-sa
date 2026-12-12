@@ -217,7 +217,7 @@ function constantTimeSecretMatch(candidate, expected) {
 function requireOwnerAdmin(req, res, next) {
   const expected = process.env.OWNER_ADMIN_SECRET;
   const cookieHeader = req.headers.cookie || "";
-  const match = cookieHeader.match(/(?:^|;\\s*)rcsa_owner=([^;]+)/);
+  const match = cookieHeader.match(/(?:^|;\s*)rcsa_owner=([^;]+)/);
   const candidate = match ? decodeURIComponent(match[1]) : "";
   if (!expected || !constantTimeSecretMatch(candidate, expected)) {
     return res.status(401).json({ success: false, message: "Open your private administrator link to access this dashboard." });
