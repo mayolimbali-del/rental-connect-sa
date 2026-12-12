@@ -660,11 +660,18 @@ async function handleSubmit(event) {
 
           await updateAuthNavigation();
           const role = accountData.account?.role;
-          showMessage(role === "landlord"
-            ? "Welcome back! Your landlord dashboard is ready."
-            : "Welcome! Your account is ready. You can now contact property owners.");
-
-          setTimeout(closeAuth, 1600);
+          if (window.location.search.includes("landlord-login=1")) {
+            if (role !== "landlord") {
+              throw new Error("This sign-in page is for approved landlord accounts. Please use your tenant account on the public marketplace.");
+            }
+            showMessage("Welcome back! Opening your landlord dashboard...");
+            setTimeout(() => { window.location.href = "/landlord/dashboard"; }, 900);
+          } else {
+            showMessage(role === "landlord"
+              ? "Welcome back! Your landlord dashboard is ready."
+              : "Welcome! Your account is ready. You can now contact property owners.");
+            setTimeout(closeAuth, 1600);
+          }
         } catch (accountError) {
           console.error("Account setup error:", accountError);
           showMessage(accountError.message || "Your account could not be prepared.");
@@ -819,7 +826,11 @@ document.addEventListener("click", async (event) => {
 });
 
 updateAuthNavigation();
-if (new URLSearchParams(window.location.search).get("role") === "landlord") {
+const authQuery = new URLSearchParams(window.location.search);
+if (authQuery.get("landlord-login") === "1") {
+  requestedAccountRole = "landlord";
+  renderAuth("signin");
+} else if (authQuery.get("role") === "landlord") {
   requestedAccountRole = "landlord";
   renderAuth("signup");
   const roleSelect = document.getElementById("rc-auth-role");
