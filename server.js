@@ -2701,7 +2701,9 @@ ALTER TABLE public.landlord_contact_messages
   DROP CONSTRAINT IF EXISTS landlord_contact_messages_status_check;
 ALTER TABLE public.landlord_contact_messages
   ADD CONSTRAINT landlord_contact_messages_status_check
-  CHECK (status IN ('new', 'contacted', 'invited_to_apply', 'not_proceeding', 'handled'));
+  CHECK (status IN ('new', 'contacted', 'invited_to_apply', 'not_proceeding', 'handled'));`).catch(error => console.error("Landlord contact inbox schema check failed:", error.message));
+
+// Ensure the private administrator audit log exists.
 pool.query(`CREATE TABLE IF NOT EXISTS public.admin_audit_log (
   id BIGSERIAL PRIMARY KEY,
   actor_label VARCHAR(80) NOT NULL DEFAULT 'Private owner',
@@ -2713,7 +2715,7 @@ pool.query(`CREATE TABLE IF NOT EXISTS public.admin_audit_log (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS admin_audit_log_created_at_idx
-  ON public.admin_audit_log (created_at DESC);`).catch(error => console.error("Admin audit log schema check failed:", error.message));`).catch(error => console.error("Landlord contact inbox schema check failed:", error.message));
+  ON public.admin_audit_log (created_at DESC);`).catch(error => console.error("Admin audit log schema check failed:", error.message));
 
 // Start server
 const PORT = process.env.PORT || 3000;
