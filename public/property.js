@@ -132,6 +132,41 @@ function render(property) {
     const checkOut = document.createElement("input"); checkOut.type = "date"; checkOut.required = true; checkOut.setAttribute("aria-label","Check-out date");
     [checkIn,checkOut].forEach(input => input.style.cssText = "width:100%;min-width:0;padding:11px;border:1px solid #dce2ea;border-radius:8px;font:12px 'DM Sans'");
     const today = new Date(); const todayIso = new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+    let unavailableDates = new Set();
+    const availabilityNotice = el("p", "trust", "Checking available dates…");
+    availabilityNotice.setAttribute("role","status");
+    availabilityNotice.setAttribute("aria-live","polite");
+    dateFields.after(availabilityNotice);
+    fetch("/api/properties/" + encodeURIComponent(property.id) + "/availability", {headers:{Accept:"application/json"}})
+      .then(response => response.json().then(data => ({response,data})))
+      .then(({response,data}) => {
+        if (!response.ok || !data.success) throw new Error(data.message || "Availability could not be loaded.");
+        unavailableDates = new Set(data.unavailable_dates || []);
+        availabilityNotice.textContent = unavailableDates.size
+          ? "Some dates are unavailable. Choose a different date range; unavailable dates include accepted stays and dates blocked by the host."
+          : "No unavailable dates are currently marked. Your request still needs host approval.";
+      })
+      .catch(() => { availabilityNotice.textContent = "Live availability could not be checked. The server will validate your dates when you submit."; });
+    const rangeHasUnavailableDate = (start, end) => {
+      if (!start || !end || end <= start) return false;
+      const cursor = new Date(start + "T00:00:00Z");
+      const last = new Date(end + "T00:00:00Z");
+      while (cursor < last) {
+        const iso = cursor.toISOString().slice(0,10);
+        if (unavailableDates.has(iso)) return true;
+        cursor.setUTCDate(cursor.getUTCDate()+1);
+      }
+      return false;
+    };
+    const validateAvailability = () => {
+      if (rangeHasUnavailableDate(checkIn.value, checkOut.value)) {
+        availabilityNotice.textContent = "Those dates include an unavailable day. Please choose another range.";
+        return false;
+      }
+      return true;
+    };
+    checkIn.addEventListener("change", validateAvailability);
+    checkOut.addEventListener("change", validateAvailability);
     checkIn.min = todayIso; checkOut.min = todayIso;
     checkIn.addEventListener("change",()=>{checkOut.min=checkIn.value || todayIso;if(checkOut.value && checkOut.value<=checkIn.value)checkOut.value="";});
     dateFields.append(checkIn,checkOut);
@@ -143,6 +178,7 @@ function render(property) {
     stay.addEventListener("submit",async event=>{
       event.preventDefault();
       if(!checkIn.value || !checkOut.value || checkOut.value<=checkIn.value){status.textContent="Please choose a check-out date after check-in.";return;}
+      if (!validateAvailability()) { status.textContent = "Your selected dates include an unavailable day. Please choose different dates."; return; }
       submit.disabled=true;submit.textContent="SENDING REQUEST…";status.textContent="";
       try{
         const token=await getToken();
