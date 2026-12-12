@@ -53,7 +53,7 @@ listingGrid?.addEventListener("click", async event => {
     button.textContent = originalText;
     showNotice(error.message || "We could not open this conversation. Please try again.");
     if (/sign in|authentication/i.test(error.message)) {
-      document.getElementById("accountBtn")?.click();
+      document.getElementById("chatAuthTrigger")?.click();
     }
   }
 });
