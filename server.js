@@ -2051,7 +2051,7 @@ app.patch("/api/admin/landlord-contact-messages/:id/status", requireOwnerAdmin, 
     const id = Number(req.params.id);
     const status = typeof req.body.status === "string" ? req.body.status.trim().toLowerCase() : "";
     if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ success: false, message: "Invalid message ID." });
-    if (!["new", "handled"].includes(status)) return res.status(400).json({ success: false, message: "Choose a valid message status." });
+    if (!["new", "contacted", "invited_to_apply", "not_proceeding", "handled"].includes(status)) return res.status(400).json({ success: false, message: "Choose a valid enquiry review status." });
     const result = await pool.query(
       `UPDATE public.landlord_contact_messages SET status = $1
        WHERE id = $2 RETURNING id, status`,
@@ -2630,9 +2630,14 @@ pool.query(`CREATE TABLE IF NOT EXISTS public.landlord_contact_messages (
   email VARCHAR(254),
   phone VARCHAR(40),
   message TEXT NOT NULL,
-  status VARCHAR(20) NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'handled')),
+  status VARCHAR(20) NOT NULL DEFAULT 'new',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-)`).catch(error => console.error("Landlord contact inbox schema check failed:", error.message));
+);
+ALTER TABLE public.landlord_contact_messages
+  DROP CONSTRAINT IF EXISTS landlord_contact_messages_status_check;
+ALTER TABLE public.landlord_contact_messages
+  ADD CONSTRAINT landlord_contact_messages_status_check
+  CHECK (status IN ('new', 'contacted', 'invited_to_apply', 'not_proceeding', 'handled'));`).catch(error => console.error("Landlord contact inbox schema check failed:", error.message));
 
 // Start server
 const PORT = process.env.PORT || 3000;
