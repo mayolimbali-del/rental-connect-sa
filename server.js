@@ -2589,6 +2589,10 @@ app.get("/tenant", (req, res) => res.sendFile(path.join(__dirname, "dist", "inde
 app.get("/tenant/dashboard", (req, res) => res.sendFile(path.join(__dirname, "dist", "tenant-dashboard.html")));
 app.get("/become-a-landlord", (req, res) => res.sendFile(path.join(__dirname, "dist", "landlord-portal.html")));
 app.get("/landlord", (req, res) => res.redirect(301, "/become-a-landlord"));
+app.get("/landlord/sign-in", (req, res) =>
+  res.redirect(302, "/?landlord-login=1")
+);
+
 app.get("/landlord/dashboard", (req, res) => res.sendFile(path.join(__dirname, "dist", "landlord-dashboard.html")));
 app.get("/landlord-dashboard", (req, res) => res.redirect(301, "/landlord/dashboard"));
 app.get("/admin", (req, res) => res.sendFile(path.join(__dirname, "dist", "admin.html")));
