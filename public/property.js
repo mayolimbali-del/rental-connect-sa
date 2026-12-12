@@ -142,9 +142,13 @@ function render(property) {
       .then(({response,data}) => {
         if (!response.ok || !data.success) throw new Error(data.message || "Availability could not be loaded.");
         unavailableDates = new Set(data.unavailable_dates || []);
-        availabilityNotice.textContent = unavailableDates.size
+        if (checkIn.value && checkOut.value && rangeHasUnavailableDate(checkIn.value, checkOut.value)) {
+          availabilityNotice.textContent = "Your selected dates include an unavailable day. Please choose another range.";
+        } else {
+          availabilityNotice.textContent = unavailableDates.size
           ? "Some dates are unavailable. Choose a different date range; unavailable dates include accepted stays and dates blocked by the host."
           : "No unavailable dates are currently marked. Your request still needs host approval.";
+        }
       })
       .catch(() => { availabilityNotice.textContent = "Live availability could not be checked. The server will validate your dates when you submit."; });
     const rangeHasUnavailableDate = (start, end) => {
