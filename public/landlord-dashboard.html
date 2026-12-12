@@ -2536,7 +2536,7 @@ await loadDashboardSummary();
   if (page === "stay-requests") loadStayRequests();
   if (page === "availability") loadAvailabilityCalendar();
 
-  if (info && page !== "properties" && page !== "add-property" && page !== "profile" && page !== "viewings" && page !== "stay-requests") {
+  if (info && page !== "properties" && page !== "add-property" && page !== "profile" && page !== "viewings" && page !== "stay-requests" && page !== "availability") {
     if (page === "enquiries") {
       selectedSection.innerHTML = `
         <div class="section-heading">
