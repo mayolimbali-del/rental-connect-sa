@@ -2113,7 +2113,7 @@ app.post("/api/properties/:id/stay-requests", requireAuth, async (req, res, next
   const checkOut = typeof req.body.check_out === "string" ? req.body.check_out : "";
   const guests = Number(req.body.guests || 1);
   const message = typeof req.body.message === "string" ? req.body.message.trim().slice(0, 2000) : null;
-  const validDate = value => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T00:00:00Z"));
+  const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T00:00:00Z"));
   if (!isValidUuid(id) || !validDate(checkIn) || !validDate(checkOut) || checkOut <= checkIn || !Number.isInteger(guests) || guests < 1 || guests > 50) {
     return res.status(400).json({ success: false, message: "Choose valid check-in and check-out dates and a guest count." });
   }
