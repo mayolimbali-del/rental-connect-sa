@@ -35,13 +35,14 @@ For a brand-new, empty preview database, run these scripts in order from the Neo
 
 1. `migrations/000_initial_preview_schema.sql` — creates the application tables for users, landlord profiles, properties, property media, enquiries and viewing requests. It does not copy production users or listings.
 2. `migrations/001_property_messaging.sql` — creates private property-linked conversations and messages.
-3. Confirm the tables and indexes exist before connecting the preview service.
+3. `migrations/002_availability_stay_requests.sql` — creates unavailable-date records and short-stay guest requests.
+4. Confirm the tables and indexes exist before connecting the preview service.
 
 Important: `000_initial_preview_schema.sql` is intended for a new, empty preview database. Do not run it against the live production database. The messaging migration expects the existing `public.users` and `public.properties` tables. Apply migrations only to the intended database and review the selected Neon project before running SQL.
 
 After the migrations, test with separate preview accounts: one landlord who owns a published listing and one tenant account. Confirm that both participants can read and send messages, while a third account cannot access the conversation.
 
-These migrations create the baseline application and messaging tables. They do not create payment, booking or identity-verification workflows.
+These migrations create the baseline application, messaging, availability and short-stay request tables. Stay requests are not confirmed bookings until the landlord accepts them. Payment collection and identity-verification workflows are not included.
 
 ## Messaging behaviour
 
@@ -58,3 +59,13 @@ This first messaging release is not yet a full real-time chat service. WebSocket
 A GitHub Actions workflow checks backend JavaScript syntax and builds the production website on pushes and pull requests. A successful build is not a substitute for testing against the actual Neon database, authentication provider and storage service.
 
 Keep changes on a feature branch, review the pull request, apply database migrations deliberately, and only then merge and deploy to production.
+
+
+## Availability and short-stay requests
+
+- Published listings with a nightly rate can receive date-based stay requests.
+- Guests must sign in only when submitting a request; public property browsing remains open.
+- Check-out must be after check-in, guest counts are validated, and unavailable dates plus overlapping accepted stays are checked.
+- Landlords review requests in the **Stay Bookings** dashboard section and can accept or decline them.
+- A request remains pending until accepted. This release does not collect payments or guarantee a reservation before host confirmation.
+- Apply migration `002_availability_stay_requests.sql` to the preview Neon database before testing these endpoints.
