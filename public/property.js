@@ -121,6 +121,41 @@ function render(property) {
   notice.hidden = true;
   button.addEventListener("click", () => startChat(property.id, button, notice));
   card.append(button, notice, el("p", "trust", "Your enquiry opens a private conversation linked to this property. Sign in is required to message the owner."));
+  if (property.nightly_rate !== null && property.nightly_rate !== undefined) {
+    const stay = el("form", "stay-request");
+    stay.style.cssText = "margin-top:18px;padding-top:18px;border-top:1px solid #e5e9ef;display:grid;gap:10px";
+    stay.append(el("h2", "", "Request a stay"));
+    stay.append(el("p", "trust", "Choose your dates. Your request is not confirmed until the host accepts it."));
+    const dateFields = el("div");
+    dateFields.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:8px";
+    const checkIn = document.createElement("input"); checkIn.type = "date"; checkIn.required = true; checkIn.setAttribute("aria-label","Check-in date");
+    const checkOut = document.createElement("input"); checkOut.type = "date"; checkOut.required = true; checkOut.setAttribute("aria-label","Check-out date");
+    [checkIn,checkOut].forEach(input => input.style.cssText = "width:100%;min-width:0;padding:11px;border:1px solid #dce2ea;border-radius:8px;font:12px 'DM Sans'");
+    const today = new Date(); const todayIso = new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+    checkIn.min = todayIso; checkOut.min = todayIso;
+    checkIn.addEventListener("change",()=>{checkOut.min=checkIn.value || todayIso;if(checkOut.value && checkOut.value<=checkIn.value)checkOut.value="";});
+    dateFields.append(checkIn,checkOut);
+    const guests = document.createElement("input"); guests.type="number"; guests.min="1"; guests.max=String(property.max_guests || 50); guests.value="1"; guests.required=true; guests.setAttribute("aria-label","Number of guests"); guests.style.cssText="width:100%;padding:11px;border:1px solid #dce2ea;border-radius:8px;font:12px 'DM Sans'";
+    const message = document.createElement("textarea"); message.maxLength=2000; message.rows=3; message.placeholder="Message to the host (optional)"; message.style.cssText="width:100%;padding:11px;border:1px solid #dce2ea;border-radius:8px;font:12px 'DM Sans';resize:vertical";
+    const submit = el("button","chat","REQUEST THESE DATES"); submit.type="submit";
+    const status = el("p","trust"); status.setAttribute("role","status"); status.setAttribute("aria-live","polite");
+    stay.append(dateFields,guests,message,submit,status);
+    stay.addEventListener("submit",async event=>{
+      event.preventDefault();
+      if(!checkIn.value || !checkOut.value || checkOut.value<=checkIn.value){status.textContent="Please choose a check-out date after check-in.";return;}
+      submit.disabled=true;submit.textContent="SENDING REQUEST…";status.textContent="";
+      try{
+        const token=await getToken();
+        const response=await fetch("/api/properties/"+encodeURIComponent(property.id)+"/stay-requests",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({check_in:checkIn.value,check_out:checkOut.value,guests:Number(guests.value),message:message.value})});
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok||!data.success)throw new Error(data.message||"Could not send your stay request.");
+        status.textContent="Request sent. The host must accept it before your stay is confirmed.";
+        stay.reset();guests.value="1";
+      }catch(error){status.textContent=error.message;if(/sign in|authentication/i.test(error.message))document.querySelector(".nav a:last-child")?.click();}
+      finally{submit.disabled=false;submit.textContent="REQUEST THESE DATES";}
+    });
+    card.append(stay);
+  }
   layout.append(left, card);
   root.append(crumb, layout);
 }
