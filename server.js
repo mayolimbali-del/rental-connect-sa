@@ -2229,13 +2229,13 @@ app.delete("/api/landlord/properties/:id/availability", requireAuth, requireLand
     return res.status(400).json({ success: false, message: "Choose a valid date range." });
   }
   try {
+    const owned = await pool.query("SELECT id FROM public.properties WHERE id = $1 AND landlord_id = $2", [id, req.landlord.user_id]);
+    if (!owned.rowCount) return res.status(404).json({ success: false, message: "Property not found." });
     const result = await pool.query(
       `DELETE FROM public.property_unavailable_dates u
-       USING public.properties p
-       WHERE u.property_id = p.id AND p.id = $1 AND p.landlord_id = $4
-         AND u.unavailable_on BETWEEN $2::date AND $3::date
+       WHERE u.property_id = $1 AND u.unavailable_on BETWEEN $2::date AND $3::date
        RETURNING u.id`,
-      [id, startDate, endDate, req.landlord.user_id]
+      [id, startDate, endDate]
     );
     const accepted = await pool.query(
       `SELECT COUNT(*)::int AS count
