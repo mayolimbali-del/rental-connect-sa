@@ -2170,6 +2170,84 @@ app.patch("/api/admin/landlord-applications/:id/status", requireOwnerAdmin, asyn
   } catch (error) { next(error); }
 });
 
+// Landlord availability calendar: manage blocked dates for properties owned by this landlord.
+app.get("/api/landlord/properties/:id/availability", requireAuth, requireLandlord, async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!isValidUuid(id)) return res.status(400).json({ success: false, message: "Invalid property ID." });
+    const owned = await pool.query("SELECT id FROM public.properties WHERE id = $1 AND landlord_id = $2", [id, req.landlord.user_id]);
+    if (!owned.rowCount) return res.status(404).json({ success: false, message: "Property not found." });
+    const result = await pool.query(
+      `SELECT unavailable_on::text AS date, note, 'blocked' AS source
+       FROM public.property_unavailable_dates WHERE property_id = $1
+       UNION ALL
+       SELECT d::date::text AS date, NULL AS note, 'accepted_stay' AS source
+       FROM public.stay_requests r
+       CROSS JOIN LATERAL generate_series(r.check_in, r.check_out - 1, interval '1 day') d
+       WHERE r.property_id = $1 AND r.status = 'accepted'
+       ORDER BY date`,
+      [id]
+    );
+    return res.json({ success: true, dates: result.rows });
+  } catch (error) { next(error); }
+});
+
+app.post("/api/landlord/properties/:id/availability", requireAuth, requireLandlord, async (req, res, next) => {
+  const { id } = req.params;
+  const startDate = typeof req.body.start_date === "string" ? req.body.start_date : "";
+  const endDate = typeof req.body.end_date === "string" ? req.body.end_date : startDate;
+  const note = typeof req.body.note === "string" ? req.body.note.trim().slice(0, 240) : null;
+  const validDate = value => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T00:00:00Z"));
+  if (!isValidUuid(id) || !validDate(startDate) || !validDate(endDate) || endDate < startDate) {
+    return res.status(400).json({ success: false, message: "Choose a valid date range." });
+  }
+  if ((Date.parse(endDate + "T00:00:00Z") - Date.parse(startDate + "T00:00:00Z")) / 86400000 > 366) {
+    return res.status(400).json({ success: false, message: "Please block no more than 366 days at a time." });
+  }
+  try {
+    const result = await pool.query(
+      `INSERT INTO public.property_unavailable_dates (property_id, unavailable_on, note)
+       SELECT p.id, d::date, $4
+       FROM public.properties p
+       CROSS JOIN generate_series($2::date, $3::date, interval '1 day') d
+       WHERE p.id = $1 AND p.landlord_id = $5
+       ON CONFLICT (property_id, unavailable_on) DO UPDATE SET note = EXCLUDED.note
+       RETURNING unavailable_on::text AS date`,
+      [id, startDate, endDate, note, req.landlord.user_id]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: "Property not found." });
+    return res.json({ success: true, saved_count: result.rowCount, message: "Unavailable dates saved." });
+  } catch (error) { next(error); }
+});
+
+app.delete("/api/landlord/properties/:id/availability", requireAuth, requireLandlord, async (req, res, next) => {
+  const { id } = req.params;
+  const startDate = typeof req.body.start_date === "string" ? req.body.start_date : "";
+  const endDate = typeof req.body.end_date === "string" ? req.body.end_date : startDate;
+  const validDate = value => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T00:00:00Z"));
+  if (!isValidUuid(id) || !validDate(startDate) || !validDate(endDate) || endDate < startDate) {
+    return res.status(400).json({ success: false, message: "Choose a valid date range." });
+  }
+  try {
+    const result = await pool.query(
+      `DELETE FROM public.property_unavailable_dates u
+       USING public.properties p
+       WHERE u.property_id = p.id AND p.id = $1 AND p.landlord_id = $4
+         AND u.unavailable_on BETWEEN $2::date AND $3::date
+       RETURNING u.id`,
+      [id, startDate, endDate, req.landlord.user_id]
+    );
+    const accepted = await pool.query(
+      `SELECT COUNT(*)::int AS count
+       FROM public.stay_requests
+       WHERE property_id = $1 AND status = 'accepted'
+         AND check_in < ($3::date + 1) AND check_out > $2::date`,
+      [id, startDate, endDate]
+    );
+    return res.json({ success: true, removed_count: result.rowCount, accepted_stay_dates_remain: accepted.rows[0].count, message: "Manual unavailable dates removed. Accepted stays remain blocked." });
+  } catch (error) { next(error); }
+});
+
 // Public availability lookup for a published property. Dates are returned as ISO strings.
 app.get("/api/properties/:id/availability", async (req, res, next) => {
   try {
