@@ -18,7 +18,7 @@ const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 
 const app = express();
 
-const BUCKET = "rental-connect-media";
+const BUCKET = process.env.AWS_S3_BUCKET || "rental-connect-media";
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
 
 app.use(helmet({
@@ -50,9 +50,12 @@ function getS3Client() {
 
     for (const name of required) {
       if (!process.env[name]) {
-        throw new Error(
-          `Missing storage environment variable: ${name}`
+        const error = new Error(
+          "Property photo storage is not configured yet. Other preview features remain available."
         );
+        error.statusCode = 503;
+        error.code = "STORAGE_NOT_CONFIGURED";
+        throw error;
       }
     }
 
@@ -151,6 +154,9 @@ async function requireAuth(req, res, next) {
     }
 
     req.authUserId = payload.sub;
+    req.authEmail = typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
+    req.authEmailVerified = payload.email_verified === true;
+    req.authName = typeof payload.name === "string" ? payload.name.trim() : "";
     next();
 
   } catch (error) {
@@ -163,6 +169,73 @@ async function requireAuth(req, res, next) {
       success: false,
       message: "Your session could not be verified. Please sign in again."
     });
+  }
+}
+
+// Resolve the authenticated Neon user to the application's account record.
+async function getActiveAppUser(authUserId) {
+  const result = await pool.query(
+    `SELECT id, full_name, email, role, account_status
+     FROM public.users
+     WHERE auth_user_id = $1
+       AND account_status = 'active'
+     LIMIT 1`,
+    [authUserId]
+  );
+  return result.rows[0] || null;
+}
+
+
+// Require a verified administrator account.
+async function requireAdmin(req, res, next) {
+  try {
+    const result = await pool.query(
+      `SELECT id, full_name, email, role, account_status
+       FROM public.users
+       WHERE auth_user_id = $1 AND account_status = 'active' AND role = 'admin'
+       LIMIT 1`,
+      [req.authUserId]
+    );
+    if (!result.rows.length) {
+      return res.status(403).json({ success: false, message: "Administrator access is required." });
+    }
+    req.adminUser = result.rows[0];
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
+// Verify the private owner-link cookie for administrator actions.
+function constantTimeSecretMatch(candidate, expected) {
+  if (typeof candidate !== "string" || typeof expected !== "string" || !candidate || !expected) return false;
+  const a = Buffer.from(candidate);
+  const b = Buffer.from(expected);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+function requireOwnerAdmin(req, res, next) {
+  const expected = process.env.OWNER_ADMIN_SECRET;
+  const cookieHeader = req.headers.cookie || "";
+  const match = cookieHeader.match(/(?:^|;\s*)rcsa_owner=([^;]+)/);
+  const candidate = match ? decodeURIComponent(match[1]) : "";
+  if (!expected || !constantTimeSecretMatch(candidate, expected)) {
+    return res.status(401).json({ success: false, message: "Open your private administrator link to access this dashboard." });
+  }
+  next();
+}
+
+// Record administrator actions without storing private message contents or credentials.
+async function recordAdminAudit(action, entityType, entityId, summary, metadata = {}) {
+  try {
+    await pool.query(
+      `INSERT INTO public.admin_audit_log
+        (actor_label, action, entity_type, entity_id, summary, metadata)
+       VALUES ('Private owner', $1, $2, $3, $4, $5::jsonb)`,
+      [action, entityType, String(entityId), summary, JSON.stringify(metadata)]
+    );
+  } catch (error) {
+    console.error("Admin audit log write failed:", error.message);
   }
 }
 
@@ -188,6 +261,7 @@ async function requireLandlord(req, res, next) {
       WHERE u.auth_user_id = $1
         AND u.role = 'landlord'
         AND u.account_status = 'active'
+        AND lp.verification_status = 'verified'
       LIMIT 1`,
       [req.authUserId]
     );
@@ -195,7 +269,7 @@ async function requireLandlord(req, res, next) {
     if (result.rows.length === 0) {
       return res.status(403).json({
         success: false,
-        message: "You do not have an active landlord account."
+        message: "Your landlord application is awaiting administrator approval, or your landlord access is not active."
       });
     }
 
@@ -525,6 +599,35 @@ app.get("/api/health", async (req, res) => {
   }
 });
 
+// Report landlord sign-in eligibility without exposing private profile data.
+app.get("/api/landlord/login-status", requireAuth, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT u.role, u.account_status, lp.verification_status
+       FROM public.users u
+       LEFT JOIN public.landlord_profiles lp ON lp.user_id = u.id
+       WHERE u.auth_user_id = $1
+       LIMIT 1`,
+      [req.authUserId]
+    );
+    if (!result.rows.length || result.rows[0].account_status !== "active") {
+      return res.status(403).json({ success: false, message: "This account is not active. Please contact support." });
+    }
+    const account = result.rows[0];
+    if (account.role !== "landlord") {
+      return res.json({ success: true, isLandlord: false, approved: false });
+    }
+    return res.json({
+      success: true,
+      isLandlord: true,
+      approved: account.verification_status === "verified",
+      verificationStatus: account.verification_status || "pending"
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Secure landlord account endpoint
 app.get(
   "/api/landlord/me",
@@ -606,6 +709,82 @@ app.get(
     }
   }
 );
+
+// List enquiries for properties owned by the signed-in landlord.
+app.get("/api/landlord/enquiries", requireAuth, requireLandlord, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT e.id, e.property_id, e.tenant_id, e.message, e.status, e.created_at,
+              p.title AS property_title, p.city AS property_city,
+              u.full_name AS tenant_name, u.email AS tenant_email, u.phone AS tenant_phone
+       FROM public.enquiries e
+       INNER JOIN public.properties p ON p.id = e.property_id
+       INNER JOIN public.users u ON u.id = e.tenant_id
+       WHERE p.landlord_id = $1
+       ORDER BY e.created_at DESC
+       LIMIT 200`,
+      [req.landlord.user_id]
+    );
+    res.json({ success: true, enquiries: result.rows });
+  } catch (error) { next(error); }
+});
+
+// List viewing requests for properties owned by the signed-in landlord.
+app.get("/api/landlord/viewing-requests", requireAuth, requireLandlord, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT v.id, v.property_id, v.tenant_id, v.requested_at, v.message, v.status, v.created_at,
+              p.title AS property_title, p.city AS property_city,
+              u.full_name AS tenant_name, u.email AS tenant_email, u.phone AS tenant_phone
+       FROM public.viewing_requests v
+       INNER JOIN public.properties p ON p.id = v.property_id
+       INNER JOIN public.users u ON u.id = v.tenant_id
+       WHERE p.landlord_id = $1
+       ORDER BY v.requested_at ASC, v.created_at DESC
+       LIMIT 200`,
+      [req.landlord.user_id]
+    );
+    res.json({ success: true, viewing_requests: result.rows });
+  } catch (error) { next(error); }
+});
+
+// Update an enquiry belonging to one of the signed-in landlord's properties.
+app.patch("/api/landlord/enquiries/:id/status", requireAuth, requireLandlord, async (req, res, next) => {
+  const { id } = req.params;
+  const status = typeof req.body.status === "string" ? req.body.status.trim().toLowerCase() : "";
+  if (!isValidUuid(id)) return res.status(400).json({ success: false, message: "Invalid enquiry ID." });
+  if (!["replied", "closed"].includes(status)) return res.status(400).json({ success: false, message: "Choose a valid enquiry status." });
+  try {
+    const result = await pool.query(
+      `UPDATE public.enquiries e SET status = $1
+       FROM public.properties p
+       WHERE e.id = $2 AND p.id = e.property_id AND p.landlord_id = $3
+       RETURNING e.id, e.status`,
+      [status, id, req.landlord.user_id]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: "Enquiry not found for your properties." });
+    res.json({ success: true, message: "Enquiry status updated.", enquiry: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+// Update a viewing request belonging to one of the signed-in landlord's properties.
+app.patch("/api/landlord/viewing-requests/:id/status", requireAuth, requireLandlord, async (req, res, next) => {
+  const { id } = req.params;
+  const status = typeof req.body.status === "string" ? req.body.status.trim().toLowerCase() : "";
+  if (!isValidUuid(id)) return res.status(400).json({ success: false, message: "Invalid viewing request ID." });
+  if (!["accepted", "declined", "completed", "cancelled"].includes(status)) return res.status(400).json({ success: false, message: "Choose a valid viewing request status." });
+  try {
+    const result = await pool.query(
+      `UPDATE public.viewing_requests v SET status = $1
+       FROM public.properties p
+       WHERE v.id = $2 AND p.id = v.property_id AND p.landlord_id = $3
+       RETURNING v.id, v.status`,
+      [status, id, req.landlord.user_id]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: "Viewing request not found for your properties." });
+    res.json({ success: true, message: "Viewing request status updated.", viewing_request: result.rows[0] });
+  } catch (error) { next(error); }
+});
 
 // Update the signed-in landlord's editable profile details
 app.put(
@@ -1613,13 +1792,869 @@ app.delete(
   }
 );
 
+// Public, read-only property search for the marketplace homepage.
+app.get("/api/properties", async (req, res, next) => {
+  try {
+    const location = typeof req.query.location === "string"
+      ? req.query.location.trim().slice(0, 120)
+      : "";
+    const propertyType = typeof req.query.type === "string"
+      ? req.query.type.trim().slice(0, 80)
+      : "";
+    const period = typeof req.query.period === "string"
+      ? req.query.period.trim().toLowerCase()
+      : "monthly";
+    const allowedPeriods = ["monthly", "weekly", "nightly"];
+
+    if (!allowedPeriods.includes(period)) {
+      return res.status(400).json({
+        success: false,
+        message: "Choose a valid rental period."
+      });
+    }
+
+    const rawMaxPrice = req.query.maxPrice;
+    const maxPrice = rawMaxPrice === undefined || rawMaxPrice === ""
+      ? null
+      : Number(rawMaxPrice);
+
+    if (maxPrice !== null && (!Number.isFinite(maxPrice) || maxPrice <= 0)) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter a valid maximum price."
+      });
+    }
+
+    const result = await pool.query(
+      `SELECT
+         p.id,
+         p.title,
+         p.description,
+         p.property_type,
+         p.monthly_rent,
+         p.weekly_rate,
+         p.nightly_rate,
+         p.bedrooms,
+         p.bathrooms,
+         p.parking_spaces,
+         p.suburb,
+         p.city,
+         p.province,
+         p.max_guests,
+         p.meal_options,
+         p.created_at
+       FROM public.properties p
+       WHERE LOWER(COALESCE(p.listing_status, '')) = 'published'
+         AND (
+           $1::text = ''
+           OR CONCAT_WS(' ', p.suburb, p.city, p.province)
+             ILIKE '%' || $1 || '%'
+         )
+         AND ($2::text = '' OR p.property_type = $2)
+         AND (
+           CASE $3::text
+             WHEN 'monthly' THEN p.monthly_rent
+             WHEN 'weekly' THEN p.weekly_rate
+             WHEN 'nightly' THEN p.nightly_rate
+           END
+         ) IS NOT NULL
+         AND (
+           $4::numeric IS NULL
+           OR CASE $3::text
+                WHEN 'monthly' THEN p.monthly_rent
+                WHEN 'weekly' THEN p.weekly_rate
+                WHEN 'nightly' THEN p.nightly_rate
+              END <= $4
+         )
+       ORDER BY p.created_at DESC
+       LIMIT 24`,
+      [location, propertyType, period, maxPrice]
+    );
+
+    const propertyIds = result.rows.map(property => property.id);
+    let photosByProperty = {};
+
+    if (propertyIds.length) {
+      const mediaResult = await pool.query(
+        `SELECT DISTINCT ON (property_id)
+           property_id, media_url
+         FROM public.property_media
+         WHERE property_id = ANY($1::uuid[])
+           AND media_type = 'image'
+         ORDER BY property_id, display_order ASC, created_at ASC`,
+        [propertyIds]
+      );
+
+      photosByProperty = Object.fromEntries(
+        await Promise.all(mediaResult.rows.map(async photo => [
+          photo.property_id,
+          await createPhotoUrl(photo.media_url)
+    ]))
+      );
+    }
+
+    return res.json({
+      success: true,
+      properties: result.rows.map(property => ({
+        ...property,
+        photo_url: photosByProperty[property.id] || null
+      })),
+      count: result.rows.length,
+      currency: "ZAR",
+      period
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+    // Public property detail lookup. Only published listings are exposed.
+app.get("/api/properties/:id", async (req, res, next) => {
+  try {
+    if (!isValidUuid(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid property ID." });
+    }
+    const result = await pool.query(
+      `SELECT p.id, p.title, p.description, p.property_type,
+              p.monthly_rent, p.weekly_rate, p.nightly_rate,
+              p.bedrooms, p.bathrooms, p.parking_spaces,
+              p.suburb, p.city, p.province, p.max_guests,
+              p.meal_options, p.created_at
+       FROM public.properties p
+       WHERE p.id = $1
+         AND LOWER(COALESCE(p.listing_status, '')) = 'published'
+       LIMIT 1`,
+      [req.params.id]
+    );
+    if (!result.rows.length) {
+      return res.status(404).json({ success: false, message: "This property is not available." });
+    }
+    const property = result.rows[0];
+    const media = await pool.query(
+      `SELECT media_url FROM public.property_media
+       WHERE property_id = $1 AND media_type = 'image'
+       ORDER BY display_order ASC, created_at ASC LIMIT 12`,
+      [property.id]
+    );
+    const photos = await Promise.all(media.rows.map(item => createPhotoUrl(item.media_url)));
+    return res.json({ success: true, property: { ...property, photos, photo_url: photos[0] || null }, currency: "ZAR" });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Return the signed-in member's application profile.
+app.get("/api/account/me", requireAuth, async (req, res, next) => {
+  try {
+    const user = await getActiveAppUser(req.authUserId);
+    if (!user) return res.status(404).json({ success: false, message: "Account setup is not complete." });
+    return res.json({ success: true, account: user });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Ensure the authenticated visitor has an application account.
+app.post("/api/account/ensure", requireAuth, async (req, res, next) => {
+  let client;
+  try {
+    const fullName = typeof req.body.full_name === "string"
+      ? req.body.full_name.trim().slice(0, 120)
+      : req.authName;
+    const email = typeof req.authEmail === "string"
+      ? req.authEmail.trim().toLowerCase().slice(0, 254)
+      : "";
+    const requestedRole = req.body.role === "landlord" ? "landlord" : "tenant";
+    const requestedAccountType = ["individual", "agency"].includes(req.body.account_type)
+      ? req.body.account_type
+      : "individual";
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ success: false, message: "A valid email address is required." });
+    }
+
+    client = await pool.connect();
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [req.authUserId]);
+
+    let account = await client.query(
+      `SELECT id, full_name, email, role, account_status
+       FROM public.users
+       WHERE auth_user_id = $1
+       LIMIT 1
+       FOR UPDATE`,
+      [req.authUserId]
+    );
+
+    if (account.rows.length > 0 && account.rows[0].account_status !== "active") {
+      await client.query("ROLLBACK");
+      return res.status(403).json({ success: false, message: "This account is not active. Please contact support." });
+    }
+
+    if (account.rows.length === 0) {
+      if (!fullName) {
+        await client.query("ROLLBACK");
+        return res.status(400).json({ success: false, message: "Please provide your full name to create your account." });
+      }
+
+      account = await client.query(
+        `INSERT INTO public.users
+           (auth_user_id, full_name, email, role, account_status)
+         VALUES ($1, $2, $3, $4, 'active')
+         RETURNING id, full_name, email, role, account_status`,
+        [req.authUserId, fullName, email, requestedRole]
+      );
+    }
+
+    // Promote only the explicitly allowlisted, email-verified platform owner.
+    const adminEmails = (process.env.ADMIN_EMAILS || "")
+      .split(",").map(value => value.trim().toLowerCase()).filter(Boolean);
+    if (req.authEmailVerified && adminEmails.includes(email)) {
+      account = await client.query(
+        `UPDATE public.users
+         SET role = 'admin', updated_at = NOW()
+         WHERE auth_user_id = $1 AND email = $2 AND account_status = 'active'
+         RETURNING id, full_name, email, role, account_status`,
+        [req.authUserId, email]
+      );
+      if (!account.rows.length) {
+        await client.query("ROLLBACK");
+        return res.status(403).json({ success: false, message: "The administrator email could not be verified against this account." });
+      }
+    }
+
+    // A landlord profile is created only for an account whose stored role is landlord.
+    // Never trust a client request to change the role of an existing account.
+    if (account.rows[0].role === "landlord") {
+      await client.query(
+        `INSERT INTO public.landlord_profiles (user_id, account_type, verification_status)
+         VALUES ($1, $2, 'pending')
+         ON CONFLICT (user_id) DO NOTHING`,
+        [account.rows[0].id, requestedAccountType]
+      );
+    }
+
+    await client.query("COMMIT");
+    return res.json({ success: true, account: account.rows[0] });
+  } catch (error) {
+    if (client) {
+      try { await client.query("ROLLBACK"); } catch (rollbackError) {
+        console.error("Account sync rollback failed:", rollbackError.message);
+      }
+    }
+    return next(error);
+  } finally {
+    if (client) client.release();
+  }
+});
+
+
+// Public landlord/host contact form. Messages are visible only in the private Admin dashboard.
+const landlordContactAttempts = new Map();
+app.post("/api/landlord-contact", async (req, res, next) => {
+  try {
+    const ip = req.ip || req.socket.remoteAddress || "unknown";
+    const now = Date.now();
+    const recent = (landlordContactAttempts.get(ip) || []).filter(time => now - time < 15 * 60 * 1000);
+    if (recent.length >= 5) return res.status(429).json({ success: false, message: "Please wait a little before sending another message." });
+    const name = typeof req.body.name === "string" ? req.body.name.trim().slice(0, 120) : "";
+    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase().slice(0, 254) : "";
+    const phone = typeof req.body.phone === "string" ? req.body.phone.trim().slice(0, 40) : "";
+    const message = typeof req.body.message === "string" ? req.body.message.trim().slice(0, 5000) : "";
+    if (name.length < 2 || message.length < 10 || (!email && !phone)) {
+      return res.status(400).json({ success: false, message: "Please provide your name, a phone number or email address, and a message of at least 10 characters." });
+    }
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ success: false, message: "Please enter a valid email address." });
+    }
+    recent.push(now);
+    landlordContactAttempts.set(ip, recent);
+    await pool.query(
+      `INSERT INTO public.landlord_contact_messages (name, email, phone, message)
+       VALUES ($1, $2, $3, $4)`,
+      [name, email || null, phone || null, message]
+    );
+    return res.status(201).json({ success: true, message: "Your message has been sent to the RENTAL CONNECT SA Admin team." });
+  } catch (error) { next(error); }
+});
+
+// Private Admin inbox for messages from prospective landlords and hosts.
+app.get("/api/admin/landlord-contact-messages", requireOwnerAdmin, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, name, email, phone, message, status, created_at
+       FROM public.landlord_contact_messages
+       ORDER BY created_at DESC LIMIT 200`
+    );
+    return res.json({ success: true, messages: result.rows });
+  } catch (error) { next(error); }
+});
+app.patch("/api/admin/landlord-contact-messages/:id/status", requireOwnerAdmin, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const status = typeof req.body.status === "string" ? req.body.status.trim().toLowerCase() : "";
+    if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ success: false, message: "Invalid message ID." });
+    if (!["new", "contacted", "invited_to_apply", "not_proceeding", "handled"].includes(status)) return res.status(400).json({ success: false, message: "Choose a valid enquiry review status." });
+    const result = await pool.query(
+      `UPDATE public.landlord_contact_messages SET status = $1
+       WHERE id = $2 RETURNING id, status`,
+      [status, id]
+    );
+    if (!result.rows.length) return res.status(404).json({ success: false, message: "Contact message not found." });
+    await recordAdminAudit("landlord_enquiry_reviewed", "landlord_enquiry", result.rows[0].id, "Prospective landlord enquiry review status updated.", { status: result.rows[0].status });
+    return res.json({ success: true, contact_message: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+// Administrator activity monitoring and moderation.
+app.get("/api/admin/activity", requireOwnerAdmin, async (req, res, next) => {
+  try {
+    const [enquiries, viewings, stays, conversations] = await Promise.all([
+      pool.query(`SELECT e.id, e.status, e.created_at, p.title AS property_title,
+        u.full_name AS tenant_name, u.email AS tenant_email, l.full_name AS landlord_name
+        FROM public.enquiries e
+        JOIN public.properties p ON p.id = e.property_id
+        JOIN public.users u ON u.id = e.tenant_id
+        LEFT JOIN public.users l ON l.id = p.landlord_id
+        ORDER BY e.created_at DESC LIMIT 100`),
+      pool.query(`SELECT v.id, v.requested_at, v.status, v.created_at,
+        p.title AS property_title, u.full_name AS tenant_name, u.email AS tenant_email,
+        l.full_name AS landlord_name
+        FROM public.viewing_requests v
+        JOIN public.properties p ON p.id = v.property_id
+        JOIN public.users u ON u.id = v.tenant_id
+        LEFT JOIN public.users l ON l.id = p.landlord_id
+        ORDER BY v.created_at DESC LIMIT 100`),
+      pool.query(`SELECT r.id, r.check_in, r.check_out, r.guests, r.status, r.created_at,
+        p.title AS property_title, u.full_name AS guest_name, u.email AS guest_email,
+        l.full_name AS landlord_name
+        FROM public.stay_requests r
+        JOIN public.properties p ON p.id = r.property_id
+        JOIN public.users u ON u.id = r.guest_id
+        LEFT JOIN public.users l ON l.id = p.landlord_id
+        ORDER BY r.created_at DESC LIMIT 100`),
+      pool.query(`SELECT c.id, c.property_title, c.updated_at,
+        t.full_name AS tenant_name, t.email AS tenant_email,
+        l.full_name AS landlord_name,
+        (SELECT COUNT(*)::int FROM public.messages m WHERE m.conversation_id = c.id) AS message_count,
+        (SELECT MAX(m.created_at) FROM public.messages m WHERE m.conversation_id = c.id) AS last_message_at
+        FROM public.conversations c
+        JOIN public.users t ON t.id = c.tenant_id
+        JOIN public.users l ON l.id = c.landlord_id
+        ORDER BY c.updated_at DESC LIMIT 100`)
+    ]);
+    return res.json({ success: true, enquiries: enquiries.rows, viewing_requests: viewings.rows,
+      stay_requests: stays.rows, conversations: conversations.rows });
+  } catch (error) { next(error); }
+});
+
+// "Delete" is a reversible administrative archive: retain linked records for audit/history.
+app.delete("/api/admin/users/:id", requireOwnerAdmin, async (req, res, next) => {
+  try {
+    if (!isValidUuid(req.params.id)) return res.status(400).json({ success: false, message: "Invalid member ID." });
+    const result = await pool.query(`UPDATE public.users SET account_status = 'closed', updated_at = NOW()
+      WHERE id = $1 AND role <> 'admin' RETURNING id, full_name, account_status`, [req.params.id]);
+    if (!result.rows.length) return res.status(404).json({ success: false, message: "Member not found or protected administrator account." });
+    await recordAdminAudit("member_closed", "member", result.rows[0].id, "Member account closed.", { account_status: result.rows[0].account_status });
+    return res.json({ success: true, member: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+app.delete("/api/admin/properties/:id", requireOwnerAdmin, async (req, res, next) => {
+  try {
+    if (!isValidUuid(req.params.id)) return res.status(400).json({ success: false, message: "Invalid property ID." });
+    const result = await pool.query(`UPDATE public.properties SET listing_status = 'removed', updated_at = NOW()
+      WHERE id = $1 RETURNING id, title, listing_status`, [req.params.id]);
+    if (!result.rows.length) return res.status(404).json({ success: false, message: "Property not found." });
+    await recordAdminAudit("property_removed", "property", result.rows[0].id, "Property listing removed from the marketplace.", { listing_status: result.rows[0].listing_status });
+    return res.json({ success: true, property: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+app.patch("/api/admin/stay-requests/:id/status", requireOwnerAdmin, async (req, res, next) => {
+  try {
+    if (!isValidUuid(req.params.id)) return res.status(400).json({ success: false, message: "Invalid stay request ID." });
+    const status = typeof req.body.status === "string" ? req.body.status.trim().toLowerCase() : "";
+    if (!["pending", "accepted", "declined", "cancelled", "completed"].includes(status))
+      return res.status(400).json({ success: false, message: "Choose a valid stay request status." });
+    const result = await pool.query(`UPDATE public.stay_requests SET status = $1, updated_at = NOW()
+      WHERE id = $2 RETURNING id, status`, [status, req.params.id]);
+    if (!result.rows.length) return res.status(404).json({ success: false, message: "Stay request not found." });
+    await recordAdminAudit("stay_request_status_changed", "stay_request", result.rows[0].id, "Stay request status updated.", { status: result.rows[0].status });
+    return res.json({ success: true, stay_request: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+// Private audit history for administrator actions.
+app.get("/api/admin/audit-log", requireOwnerAdmin, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, actor_label, action, entity_type, entity_id, summary, metadata, created_at
+       FROM public.admin_audit_log
+       ORDER BY created_at DESC
+       LIMIT 250`
+    );
+    return res.json({ success: true, entries: result.rows });
+  } catch (error) { next(error); }
+});
+
+// Administrator overview and platform management APIs.
+app.get("/api/admin/overview", requireOwnerAdmin, async (req, res, next) => {
+  try {
+    const [counts, users, properties] = await Promise.all([
+      pool.query(`SELECT
+        (SELECT COUNT(*)::int FROM public.users) AS total_users,
+        (SELECT COUNT(*)::int FROM public.users WHERE role = 'tenant') AS tenants,
+        (SELECT COUNT(*)::int FROM public.users WHERE role = 'landlord') AS landlords,
+        (SELECT COUNT(*)::int FROM public.users WHERE role = 'admin') AS admins,
+        (SELECT COUNT(*)::int FROM public.users WHERE account_status = 'suspended') AS suspended_users,
+        (SELECT COUNT(*)::int FROM public.properties) AS total_properties,
+        (SELECT COUNT(*)::int FROM public.properties WHERE listing_status = 'published') AS published_properties,
+        (SELECT COUNT(*)::int FROM public.properties WHERE listing_status = 'pending') AS pending_properties,
+        (SELECT COUNT(*)::int FROM public.enquiries) AS total_enquiries,
+        (SELECT COUNT(*)::int FROM public.viewing_requests) AS total_viewing_requests,
+        (SELECT COUNT(*)::int FROM public.stay_requests) AS total_stay_requests,
+        (SELECT COUNT(*)::int FROM public.conversations) AS total_conversations`),
+      pool.query(`SELECT id, full_name, email, role, account_status, created_at
+        FROM public.users ORDER BY created_at DESC LIMIT 100`),
+      pool.query(`SELECT p.id, p.title, p.city, p.suburb, p.listing_status,
+          p.monthly_rent, p.weekly_rate, p.nightly_rate, p.created_at,
+          u.full_name AS landlord_name, u.email AS landlord_email
+        FROM public.properties p
+        LEFT JOIN public.users u ON u.id = p.landlord_id
+        ORDER BY p.created_at DESC LIMIT 100`)
+    ]);
+    res.json({ success: true, counts: counts.rows[0], users: users.rows, properties: properties.rows });
+  } catch (error) { next(error); }
+});
+
+app.patch("/api/admin/users/:id/status", requireOwnerAdmin, async (req, res, next) => {
+  try {
+    if (!isValidUuid(req.params.id)) return res.status(400).json({ success:false, message:"Invalid user ID." });
+    const status = req.body.status;
+    if (!["active", "suspended", "closed"].includes(status)) {
+      return res.status(400).json({ success:false, message:"Choose a valid account status." });
+    }
+    const result = await pool.query(
+      `UPDATE public.users SET account_status = $1, updated_at = NOW()
+       WHERE id = $2 AND role <> 'admin'
+       RETURNING id, full_name, email, role, account_status`,
+      [status, req.params.id]
+    );
+    if (!result.rows.length) return res.status(404).json({ success:false, message:"User not found or administrator accounts cannot be changed here." });
+    await recordAdminAudit("member_status_changed", "member", result.rows[0].id, "Member account status changed.", { account_status: result.rows[0].account_status });
+    res.json({ success:true, user:result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+app.patch("/api/admin/properties/:id/status", requireOwnerAdmin, async (req, res, next) => {
+  try {
+    if (!isValidUuid(req.params.id)) return res.status(400).json({ success:false, message:"Invalid property ID." });
+    const status = req.body.status;
+    if (!["draft", "pending", "published", "rented", "rejected", "removed"].includes(status)) {
+      return res.status(400).json({ success:false, message:"Choose a valid listing status." });
+    }
+    const result = await pool.query(
+      `UPDATE public.properties SET listing_status = $1, updated_at = NOW()
+       WHERE id = $2 RETURNING id, title, listing_status`,
+      [status, req.params.id]
+    );
+    if (!result.rows.length) return res.status(404).json({ success:false, message:"Property not found." });
+    await recordAdminAudit("property_status_changed", "property", result.rows[0].id, "Property listing status changed.", { listing_status: result.rows[0].listing_status });
+    res.json({ success:true, property:result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+app.get("/api/admin/landlord-applications", requireOwnerAdmin, async (req, res, next) => {
+  try {
+    const result = await pool.query("SELECT u.id, u.full_name, u.email, u.created_at, lp.account_type, lp.business_name, lp.verification_status FROM public.users u INNER JOIN public.landlord_profiles lp ON lp.user_id = u.id WHERE u.role = 'landlord' AND u.account_status = 'active' AND lp.verification_status IN ('pending', 'unverified') ORDER BY u.created_at ASC LIMIT 100");
+    return res.json({ success: true, applications: result.rows });
+  } catch (error) { next(error); }
+});
+
+app.patch("/api/admin/landlord-applications/:id/status", requireOwnerAdmin, async (req, res, next) => {
+  try {
+    if (!isValidUuid(req.params.id)) return res.status(400).json({ success: false, message: "Invalid landlord account ID." });
+    const status = req.body.status;
+    if (!["approved", "rejected"].includes(status)) return res.status(400).json({ success: false, message: "Choose approve or reject." });
+    const result = await pool.query(
+      `UPDATE public.landlord_profiles lp SET verification_status = $1
+       FROM public.users u WHERE lp.user_id = u.id AND u.id = $2 AND u.role = 'landlord'
+       RETURNING lp.user_id, lp.verification_status`,
+      [status === "approved" ? "verified" : "rejected", req.params.id]
+    );
+    if (!result.rows.length) return res.status(404).json({ success: false, message: "Landlord application not found." });
+    await recordAdminAudit("landlord_application_decided", "landlord", result.rows[0].user_id, "Landlord application decision recorded.", { verification_status: result.rows[0].verification_status });
+    return res.json({ success: true, application: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+// Landlord availability calendar: manage blocked dates for properties owned by this landlord.
+app.get("/api/landlord/properties/:id/availability", requireAuth, requireLandlord, async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!isValidUuid(id)) return res.status(400).json({ success: false, message: "Invalid property ID." });
+    const owned = await pool.query("SELECT id FROM public.properties WHERE id = $1 AND landlord_id = $2", [id, req.landlord.user_id]);
+    if (!owned.rowCount) return res.status(404).json({ success: false, message: "Property not found." });
+    const result = await pool.query(
+      `SELECT unavailable_on::text AS date, note, 'blocked' AS source
+       FROM public.property_unavailable_dates WHERE property_id = $1
+       UNION ALL
+       SELECT d::date::text AS date, NULL AS note, 'accepted_stay' AS source
+       FROM public.stay_requests r
+       CROSS JOIN LATERAL generate_series(r.check_in, r.check_out - 1, interval '1 day') d
+       WHERE r.property_id = $1 AND r.status = 'accepted'
+       ORDER BY date`,
+      [id]
+    );
+    return res.json({ success: true, dates: result.rows });
+  } catch (error) { next(error); }
+});
+
+app.post("/api/landlord/properties/:id/availability", requireAuth, requireLandlord, async (req, res, next) => {
+  const { id } = req.params;
+  const startDate = typeof req.body.start_date === "string" ? req.body.start_date : "";
+  const endDate = typeof req.body.end_date === "string" ? req.body.end_date : startDate;
+  const note = typeof req.body.note === "string" ? req.body.note.trim().slice(0, 240) : null;
+  const validDate = value => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T00:00:00Z"));
+  if (!isValidUuid(id) || !validDate(startDate) || !validDate(endDate) || endDate < startDate) {
+    return res.status(400).json({ success: false, message: "Choose a valid date range." });
+  }
+  if ((Date.parse(endDate + "T00:00:00Z") - Date.parse(startDate + "T00:00:00Z")) / 86400000 > 366) {
+    return res.status(400).json({ success: false, message: "Please block no more than 366 days at a time." });
+  }
+  try {
+    const result = await pool.query(
+      `INSERT INTO public.property_unavailable_dates (property_id, unavailable_on, note)
+       SELECT p.id, d::date, $4
+       FROM public.properties p
+       CROSS JOIN generate_series($2::date, $3::date, interval '1 day') d
+       WHERE p.id = $1 AND p.landlord_id = $5
+       ON CONFLICT (property_id, unavailable_on) DO UPDATE SET note = EXCLUDED.note
+       RETURNING unavailable_on::text AS date`,
+      [id, startDate, endDate, note, req.landlord.user_id]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: "Property not found." });
+    return res.json({ success: true, saved_count: result.rowCount, message: "Unavailable dates saved." });
+  } catch (error) { next(error); }
+});
+
+app.delete("/api/landlord/properties/:id/availability", requireAuth, requireLandlord, async (req, res, next) => {
+  const { id } = req.params;
+  const startDate = typeof req.body.start_date === "string" ? req.body.start_date : "";
+  const endDate = typeof req.body.end_date === "string" ? req.body.end_date : startDate;
+  const validDate = value => /^\\d{4}-\\d{2}-\\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T00:00:00Z"));
+  if (!isValidUuid(id) || !validDate(startDate) || !validDate(endDate) || endDate < startDate) {
+    return res.status(400).json({ success: false, message: "Choose a valid date range." });
+  }
+  try {
+    const owned = await pool.query("SELECT id FROM public.properties WHERE id = $1 AND landlord_id = $2", [id, req.landlord.user_id]);
+    if (!owned.rowCount) return res.status(404).json({ success: false, message: "Property not found." });
+    const result = await pool.query(
+      `DELETE FROM public.property_unavailable_dates u
+       WHERE u.property_id = $1 AND u.unavailable_on BETWEEN $2::date AND $3::date
+       RETURNING u.id`,
+      [id, startDate, endDate]
+    );
+    const accepted = await pool.query(
+      `SELECT COUNT(*)::int AS count
+       FROM public.stay_requests
+       WHERE property_id = $1 AND status = 'accepted'
+         AND check_in < ($3::date + 1) AND check_out > $2::date`,
+      [id, startDate, endDate]
+    );
+    return res.json({ success: true, removed_count: result.rowCount, accepted_stay_dates_remain: accepted.rows[0].count, message: "Manual unavailable dates removed. Accepted stays remain blocked." });
+  } catch (error) { next(error); }
+});
+
+// Public availability lookup for a published property. Dates are returned as ISO strings.
+app.get("/api/properties/:id/availability", async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!isValidUuid(id)) return res.status(400).json({ success: false, message: "Invalid property ID." });
+    const property = await pool.query(
+      "SELECT id FROM public.properties WHERE id = $1 AND LOWER(COALESCE(listing_status,'')) = 'published'",
+      [id]
+    );
+    if (!property.rowCount) return res.status(404).json({ success: false, message: "Property not available." });
+    const result = await pool.query(
+      `SELECT unavailable_on::text AS date FROM public.property_unavailable_dates WHERE property_id = $1
+       UNION
+       SELECT d::date::text AS date
+       FROM public.stay_requests r
+       CROSS JOIN LATERAL generate_series(r.check_in, r.check_out - 1, interval '1 day') d
+       WHERE r.property_id = $1 AND r.status IN ('accepted')
+       ORDER BY date`,
+      [id]
+    );
+    return res.json({ success: true, unavailable_dates: result.rows.map(row => row.date) });
+  } catch (error) { next(error); }
+});
+
+// A signed-in guest can request dates; a request is not a confirmed booking.
+app.post("/api/properties/:id/stay-requests", requireAuth, async (req, res, next) => {
+  const { id } = req.params;
+  const checkIn = typeof req.body.check_in === "string" ? req.body.check_in : "";
+  const checkOut = typeof req.body.check_out === "string" ? req.body.check_out : "";
+  const guests = Number(req.body.guests || 1);
+  const message = typeof req.body.message === "string" ? req.body.message.trim().slice(0, 2000) : null;
+  const validDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value + "T00:00:00Z"));
+  if (!isValidUuid(id) || !validDate(checkIn) || !validDate(checkOut) || checkOut <= checkIn || !Number.isInteger(guests) || guests < 1 || guests > 50) {
+    return res.status(400).json({ success: false, message: "Choose valid check-in and check-out dates and a guest count." });
+  }
+  try {
+    const user = await getActiveAppUser(req.authUserId);
+    if (!user || !["tenant", "landlord"].includes(user.role)) return res.status(403).json({ success: false, message: "Please sign in with a tenant or guest account to request a stay." });
+    const result = await pool.query(
+      `WITH target AS (
+         SELECT p.id, p.landlord_id, p.max_guests
+         FROM public.properties p
+         WHERE p.id = $1 AND p.listing_status = 'published'
+           AND p.nightly_rate IS NOT NULL AND p.landlord_id <> $2
+       )
+       INSERT INTO public.stay_requests (property_id, guest_id, check_in, check_out, guests, message)
+       SELECT id, $2, $3::date, $4::date, $5, $6 FROM target
+       WHERE (target.max_guests IS NULL OR $5 <= target.max_guests)
+         AND NOT EXISTS (
+           SELECT 1 FROM public.property_unavailable_dates u
+           WHERE u.property_id = target.id AND u.unavailable_on >= $3::date AND u.unavailable_on < $4::date
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM public.stay_requests r
+           WHERE r.property_id = target.id AND r.status = 'accepted'
+             AND r.check_in < $4::date AND r.check_out > $3::date
+         )
+       RETURNING id, property_id, check_in, check_out, guests, status, created_at`,
+      [id, user.id, checkIn, checkOut, guests, message]
+    );
+    if (!result.rowCount) return res.status(409).json({ success: false, message: "Those dates are unavailable, the property may not accept short stays, or the guest limit was exceeded." });
+    return res.status(201).json({ success: true, message: "Stay request sent. The host must confirm before it becomes a booking.", stay_request: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+// Landlords can review stay requests for their own published listings.
+app.get("/api/landlord/stay-requests", requireAuth, requireLandlord, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT r.id, r.property_id, r.check_in, r.check_out, r.guests, r.message, r.status, r.created_at,
+              p.title AS property_title, p.city AS property_city,
+              u.full_name AS guest_name, u.email AS guest_email, u.phone AS guest_phone
+       FROM public.stay_requests r
+       JOIN public.properties p ON p.id = r.property_id
+       JOIN public.users u ON u.id = r.guest_id
+       WHERE p.landlord_id = $1 ORDER BY r.check_in ASC, r.created_at DESC LIMIT 200`,
+      [req.landlord.user_id]
+    );
+    return res.json({ success: true, stay_requests: result.rows });
+  } catch (error) { next(error); }
+});
+
+app.patch("/api/landlord/stay-requests/:id/status", requireAuth, requireLandlord, async (req, res, next) => {
+  const status = typeof req.body.status === "string" ? req.body.status.trim().toLowerCase() : "";
+  if (!isValidUuid(req.params.id) || !["accepted", "declined", "cancelled", "completed"].includes(status)) {
+    return res.status(400).json({ success: false, message: "Invalid stay request or status." });
+  }
+  try {
+    const result = await pool.query(
+      `UPDATE public.stay_requests r SET status = $1, updated_at = NOW()
+       FROM public.properties p
+       WHERE r.id = $2 AND p.id = r.property_id AND p.landlord_id = $3
+       AND ( $1 <> 'accepted' OR NOT EXISTS (
+         SELECT 1 FROM public.stay_requests other
+         WHERE other.property_id = r.property_id AND other.id <> r.id AND other.status = 'accepted'
+           AND other.check_in < r.check_out AND other.check_out > r.check_in
+       ))
+       RETURNING r.id, r.status`,
+      [status, req.params.id, req.landlord.user_id]
+    );
+    if (!result.rowCount) return res.status(409).json({ success: false, message: "Request not found, or those dates overlap another confirmed stay." });
+    return res.json({ success: true, stay_request: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+// Start a property-specific conversation between a signed-in visitor and its owner.
+app.post("/api/properties/:id/conversations", requireAuth, async (req, res, next) => {
+  try {
+    if (!isValidUuid(req.params.id)) {
+      return res.status(400).json({ success: false, message: "Invalid property ID." });
+    }
+    const user = await getActiveAppUser(req.authUserId);
+    if (!user) {
+      return res.status(403).json({ success: false, message: "Please complete your account setup before messaging." });
+    }
+    if (!["tenant", "landlord"].includes(user.role)) {
+      return res.status(403).json({ success: false, message: "Only tenant accounts can start a conversation from a property listing." });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO public.conversations
+         (property_id, property_title, tenant_id, landlord_id)
+       SELECT p.id, p.title, $2, p.landlord_id
+       FROM public.properties p
+       WHERE p.id = $1
+         AND LOWER(COALESCE(p.listing_status, '')) = 'published'
+         AND p.landlord_id <> $2
+       ON CONFLICT (property_id, tenant_id)
+         WHERE property_id IS NOT NULL
+       DO UPDATE SET updated_at = public.conversations.updated_at
+       RETURNING id, property_id, property_title`,
+      [req.params.id, user.id]
+    );
+
+    if (!result.rows.length) {
+      return res.status(404).json({ success: false, message: "This listing is unavailable or cannot be contacted." });
+    }
+    return res.status(201).json({ success: true, conversation: result.rows[0] });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// List conversations for the signed-in tenant or landlord.
+app.get("/api/conversations", requireAuth, async (req, res, next) => {
+  try {
+    const user = await getActiveAppUser(req.authUserId);
+    if (!user) return res.status(403).json({ success: false, message: "Please complete your account setup before messaging." });
+
+    const result = await pool.query(
+      `SELECT
+         c.id,
+         c.property_id,
+         c.property_title,
+         c.updated_at,
+         other.full_name AS other_user_name,
+         (SELECT m.body FROM public.messages m
+          WHERE m.conversation_id = c.id
+          ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_message,
+         (SELECT m.created_at FROM public.messages m
+          WHERE m.conversation_id = c.id
+          ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_message_at,
+         (SELECT COUNT(*)::int FROM public.messages m
+          WHERE m.conversation_id = c.id
+            AND m.sender_id <> $1
+            AND m.read_at IS NULL) AS unread_count
+       FROM public.conversations c
+       JOIN public.users other
+         ON other.id = CASE WHEN c.tenant_id = $1 THEN c.landlord_id ELSE c.tenant_id END
+       WHERE c.tenant_id = $1 OR c.landlord_id = $1
+       ORDER BY c.updated_at DESC
+       LIMIT 100`,
+      [user.id]
+    );
+
+    return res.json({ success: true, user_id: user.id, conversations: result.rows });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Read messages only when the signed-in user is a conversation participant.
+app.get("/api/conversations/:id/messages", requireAuth, async (req, res, next) => {
+  try {
+    if (!isValidUuid(req.params.id)) return res.status(400).json({ success: false, message: "Invalid conversation ID." });
+    const user = await getActiveAppUser(req.authUserId);
+    if (!user) return res.status(403).json({ success: false, message: "Please complete your account setup before messaging." });
+
+    const access = await pool.query(
+      `SELECT id FROM public.conversations
+       WHERE id = $1 AND (tenant_id = $2 OR landlord_id = $2)`,
+      [req.params.id, user.id]
+    );
+    if (!access.rows.length) return res.status(404).json({ success: false, message: "Conversation not found." });
+
+    await pool.query(
+      `UPDATE public.messages
+       SET read_at = NOW()
+       WHERE conversation_id = $1
+         AND sender_id <> $2
+         AND read_at IS NULL`,
+      [req.params.id, user.id]
+    );
+
+    const result = await pool.query(
+      `SELECT m.id, m.sender_id, m.body, m.created_at, m.read_at,
+              u.full_name AS sender_name
+       FROM public.messages m
+       JOIN public.users u ON u.id = m.sender_id
+       WHERE m.conversation_id = $1
+       ORDER BY m.created_at DESC, m.id DESC
+       LIMIT 100`,
+      [req.params.id]
+    );
+
+    return res.json({ success: true, messages: result.rows.reverse() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Send a plain-text message after verifying conversation membership.
+app.post("/api/conversations/:id/messages", requireAuth, async (req, res, next) => {
+  try {
+    if (!isValidUuid(req.params.id)) return res.status(400).json({ success: false, message: "Invalid conversation ID." });
+    const user = await getActiveAppUser(req.authUserId);
+    if (!user) return res.status(403).json({ success: false, message: "Please complete your account setup before messaging." });
+
+    const body = typeof req.body.body === "string" ? req.body.body.trim() : "";
+    if (!body || body.length > 4000) {
+      return res.status(400).json({ success: false, message: "Messages must contain between 1 and 4,000 characters." });
+    }
+
+    const access = await pool.query(
+      `SELECT id FROM public.conversations
+       WHERE id = $1 AND (tenant_id = $2 OR landlord_id = $2)`,
+      [req.params.id, user.id]
+    );
+    if (!access.rows.length) return res.status(404).json({ success: false, message: "Conversation not found." });
+
+    const result = await pool.query(
+      `INSERT INTO public.messages (conversation_id, sender_id, body)
+       VALUES ($1, $2, $3)
+       RETURNING id, sender_id, body, created_at, read_at`,
+      [req.params.id, user.id, body]
+    );
+    return res.status(201).json({ success: true, message: result.rows[0] });
+  } catch (error) {
+    next(error);
+  }
+});
+
+
 // ==========================================
 // WEBSITE
 // ==========================================
 
+// Exchange the private owner URL for a short-lived, HttpOnly browser session.
+app.get("/owner/:token", (req, res) => {
+  const expected = process.env.OWNER_ADMIN_SECRET;
+  if (!expected || !constantTimeSecretMatch(req.params.token, expected)) {
+    return res.status(404).send("Page not found.");
+  }
+  res.set("Cache-Control", "no-store");
+  res.set("Referrer-Policy", "no-referrer");
+  res.set("Set-Cookie", `rcsa_owner=${encodeURIComponent(expected)}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=28800`);
+  return res.redirect(302, "/admin");
+});
+
+app.post("/api/admin/logout", (req, res) => {
+  res.set("Set-Cookie", "rcsa_owner=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0");
+  res.json({ success: true });
+});
+
 // Serve public website
 app.use(express.static(path.join(__dirname, "dist")));
 
+app.get("/tenant", (req, res) => res.sendFile(path.join(__dirname, "dist", "index.html")));
+app.get("/tenant/dashboard", (req, res) => res.sendFile(path.join(__dirname, "dist", "tenant-dashboard.html")));
+app.get("/become-a-landlord", (req, res) => res.sendFile(path.join(__dirname, "dist", "landlord-portal.html")));
+app.get("/landlord", (req, res) => res.redirect(301, "/become-a-landlord"));
+app.get("/landlord/sign-in", (req, res) =>
+  res.redirect(302, "/?landlord-login=1")
+);
+
+app.get("/landlord/dashboard", (req, res) => res.sendFile(path.join(__dirname, "dist", "landlord-dashboard.html")));
+app.get("/landlord-dashboard", (req, res) => res.redirect(301, "/landlord/dashboard"));
+app.get("/admin", (req, res) => res.sendFile(path.join(__dirname, "dist", "admin.html")));
 // Handle unknown routes
 app.use((req, res) => {
   res.status(404).json({
@@ -1639,11 +2674,48 @@ app.use((error, req, res, next) => {
     });
   }
 
-  res.status(500).json({
+  const statusCode = Number.isInteger(error.statusCode) &&
+    error.statusCode >= 400 && error.statusCode <= 599
+      ? error.statusCode
+      : 500;
+
+  res.status(statusCode).json({
     success: false,
-    message: "An unexpected server error occurred."
+    message: statusCode === 503
+      ? error.message
+      : "An unexpected server error occurred."
   });
 });
+
+// Ensure the public landlord contact inbox exists before accepting requests.
+pool.query(`CREATE TABLE IF NOT EXISTS public.landlord_contact_messages (
+  id BIGSERIAL PRIMARY KEY,
+  name VARCHAR(120) NOT NULL,
+  email VARCHAR(254),
+  phone VARCHAR(40),
+  message TEXT NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'new',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE public.landlord_contact_messages
+  DROP CONSTRAINT IF EXISTS landlord_contact_messages_status_check;
+ALTER TABLE public.landlord_contact_messages
+  ADD CONSTRAINT landlord_contact_messages_status_check
+  CHECK (status IN ('new', 'contacted', 'invited_to_apply', 'not_proceeding', 'handled'));`).catch(error => console.error("Landlord contact inbox schema check failed:", error.message));
+
+// Ensure the private administrator audit log exists.
+pool.query(`CREATE TABLE IF NOT EXISTS public.admin_audit_log (
+  id BIGSERIAL PRIMARY KEY,
+  actor_label VARCHAR(80) NOT NULL DEFAULT 'Private owner',
+  action VARCHAR(80) NOT NULL,
+  entity_type VARCHAR(60) NOT NULL,
+  entity_id VARCHAR(100) NOT NULL,
+  summary VARCHAR(240) NOT NULL,
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS admin_audit_log_created_at_idx
+  ON public.admin_audit_log (created_at DESC);`).catch(error => console.error("Admin audit log schema check failed:", error.message));
 
 // Start server
 const PORT = process.env.PORT || 3000;

@@ -1,0 +1,18 @@
+{
+  "name": "RENTAL CONNECT SA",
+  "short_name": "Rental Connect",
+  "description": "Find a place. Connect with a landlord. Make it home.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#07172f",
+  "theme_color": "#07172f",
+  "icons": [
+    {
+      "src": "/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

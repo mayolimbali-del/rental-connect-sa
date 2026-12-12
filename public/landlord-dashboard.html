@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#090909">
+  <meta name="theme-color" content="#07172f">
   <title>Landlord Dashboard | RENTAL CONNECT SA</title>
   <style>
     :root {
-      --gold:#d6ad55; --gold-light:#f0d48d; --black:#090909;
-      --sidebar:#101010; --panel:#151515; --panel-light:#1c1c1c;
-      --border:#292929; --white:#fff; --muted:#999; --green:#39b879;
+      --gold:#d6ad55; --gold-light:#f0d48d; --black:#f5f7fa;
+      --sidebar:#07172f; --panel:#ffffff; --panel-light:#102b50;
+      --border:#e5e9ef; --white:#172238; --muted:#66748a; --green:#168653;
     }
     *{box-sizing:border-box}
     body{margin:0;background:var(--black);color:var(--white);font-family:Arial,sans-serif}
@@ -127,7 +127,111 @@
       .profile-form-actions button{width:100%}
     }
     @media(max-width:360px){.stats-grid,.actions-grid{grid-template-columns:1fr}}
+
+    /* Unified, welcoming navy / gold / white dashboard theme */
+    body{background:#f5f7fa;color:#172238;font-family:"DM Sans",Arial,sans-serif}
+    .sidebar{background:#07172f;border-right-color:#193656}
+    .brand-name{color:#fff}.brand-subtitle,.nav-label{color:#aebdd0}
+    .nav-item{color:#d6dfeb;border-radius:9px}
+    .nav-item:hover{background:#173657;color:#fff}
+    .nav-item.active{background:#203b5b;color:#f0d48d;border-left-color:#d6ad55}
+    .main{background:#f5f7fa}
+    .topbar{background:#fff;border-bottom-color:#e5e9ef;color:#172238;box-shadow:0 3px 14px rgba(8,24,48,.04)}
+    .page-title{color:#07172f}
+    .signout{border-color:#d6ad55;color:#8b6824;border-radius:8px}
+    .signout:hover{background:#fff7e5}
+    .menu-toggle{color:#07172f}
+    .welcome{background:radial-gradient(circle at 90% 20%,rgba(214,173,85,.25),transparent 35%),linear-gradient(120deg,#07172f,#17385e);border:1px solid #244466;box-shadow:0 12px 32px rgba(8,24,48,.10)}
+    .welcome h1{color:#fff}.welcome p{color:#d6dfeb}
+    .section-heading h2,.panel h3{color:#07172f}
+    .section-heading p,.panel p{color:#66748a}
+    .stat-card,.action-card,.panel,.property-card{background:#fff;border:1px solid #e5e9ef;color:#172238;box-shadow:0 8px 24px rgba(8,24,48,.045)}
+    .stat-value{color:#102b50}.stat-label{color:#536176}.stat-note{color:#7b8798}
+    .action-card{border-radius:12px}.action-card:hover{border-color:#d6ad55;box-shadow:0 12px 28px rgba(8,24,48,.08)}
+    .action-card strong{color:#07172f}.action-card span:last-child{color:#66748a}
+    .gold-button{background:#d6ad55;color:#07172f;border-radius:8px}
+    .gold-button:hover{background:#e4c477}
+    .feature-status{color:#8b6824;border-color:#ead9ad;background:#fff8e8}
+    .feature-list div,.profile-detail{background:#f6f8fb;border:1px solid #e5e9ef;color:#43516a}
+    .profile-detail strong{color:#172238}
+    .profile-avatar-button,.profile-photo-preview{background:#fff7e5;color:#8b6824}
+    .profile-form .form-field label{color:#43516a}
+    .form-field input,.form-field select,.form-field textarea{background:#fff;color:#172238;border-color:#dce2ea;border-radius:8px}
+    .form-field input[readonly]{background:#f1f4f8;color:#66748a}
+    .field-help,.profile-help{color:#718096}
+    .secondary-button{background:#fff;color:#102b50;border-color:#dce2ea;border-radius:8px}
+    .secondary-button:hover{border-color:#d6ad55;background:#fffaf0}
+    .danger-button{border-radius:8px}
+    .readonly-note{background:#fff8e8;border-color:#ead9ad;color:#765b22}
+    .property-card h3{color:#102b50}.property-card p{color:#536176}
+    #error{background:#fff;color:#172238;border-color:#d6ad55}
+    #error h2{color:#07172f}
+    #loading{color:#8b6824}
+    @media(max-width:700px){.mobile-overlay.show{background:rgba(7,23,47,.48)}}
+
+    /* RENTAL CONNECT SA — accessible, consistent light workspace */
+    :root{
+      --gold:#c89a3c;--gold-light:#f0d48d;--black:#f4f6fa;
+      --sidebar:#07172f;--panel:#ffffff;--panel-light:#17385f;
+      --border:#e3e8f0;--white:#172238;--muted:#68778d;--green:#168653;
+    }
+    body{font-family:"DM Sans",Arial,sans-serif;color:var(--white)}
+    .sidebar{border-right:1px solid rgba(255,255,255,.08)}
+    .brand-subtitle{color:#aab8ca}
+    .nav-label{color:#9aa9bc}
+    .nav-item{color:#d5deea;border-radius:9px;min-height:42px}
+    .nav-item:hover{background:#17385f;color:#fff}
+    .nav-item.active{background:rgba(214,173,85,.16);color:#f0d48d;border-left:3px solid var(--gold)}
+    .topbar{background:#fff;color:#172238;border-bottom:1px solid var(--border);box-shadow:0 3px 12px rgba(8,24,48,.035)}
+    .account-label{color:#68778d}
+    .signout{border-color:#d9e0e9;color:#17385f;border-radius:8px}
+    .signout:hover{background:#f2f5f9}
+    .menu-toggle{color:#17385f}
+    .welcome{background:radial-gradient(circle at 92% 15%,rgba(214,173,85,.2),transparent 34%),linear-gradient(120deg,#0b2342,#17385f);border:1px solid #24486f;border-radius:16px;box-shadow:0 12px 30px rgba(8,24,48,.09)}
+    .welcome p{color:#d5dfeb}
+    .section-heading h2{color:#102b50}
+    .stat-card,.action-card,.panel{border-color:var(--border);border-radius:13px;box-shadow:0 5px 18px rgba(8,24,48,.035)}
+    .stat-value{color:#a77b28}
+    .stat-label{color:#68778d}
+    .stat-note{color:#8793a5}
+    .action-card{color:#172238;background:#fff}
+    .action-card:hover{border-color:var(--gold);box-shadow:0 9px 24px rgba(8,24,48,.08)}
+    .action-card .action-icon{color:#b48732}
+    .panel h3{color:#102b50}
+    .empty-state h3{color:#a77b28}
+    .feature-status{color:#8a651e;border-color:#ead9b5;background:#fff8e9}
+    .feature-list div,.profile-detail{background:#f6f8fb;border:1px solid var(--border);color:#43516a}
+    .form-field label{color:#43516a}
+    .form-field input,.form-field select,.form-field textarea{background:#fff;color:#172238;border:1px solid #d5dde8;border-radius:8px}
+    .form-field select,.form-field textarea{background:#fff}
+    .form-field input:focus,.form-field select:focus,.form-field textarea:focus{border-color:#c89a3c;box-shadow:0 0 0 3px rgba(200,154,60,.15)}
+    .form-field input[readonly]{color:#68778d;background:#f0f3f7}
+    .field-help{color:#68778d}
+    .secondary-button{background:#fff;color:#17385f;border:1px solid #d5dde8;border-radius:8px}
+    .secondary-button:hover{border-color:var(--gold);background:#fffaf0}
+    .readonly-note{border:1px solid #ead9b5;background:#fff9ed;color:#715820;border-radius:9px}
+    .property-card{background:#fff;border:1px solid var(--border);border-radius:13px}
+    .property-card h3{color:#17385f}
+    .property-card p{color:#526176}
+    .property-card-actions button{border-radius:8px}
+    #loading{color:#a77b28}
+    #error{border-color:#ead9b5}
+    button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid rgba(200,154,60,.55);outline-offset:2px}
+    @media(max-width:700px){
+      .topbar{padding:0 16px}
+      .content{padding:20px 16px}
+      .welcome{padding:23px}
+      .stats-grid,.actions-grid{gap:11px}
+      .stat-card{padding:15px;min-height:120px}
+      .stat-value{font-size:22px}
+      .section-heading{align-items:flex-start;flex-wrap:wrap}
+    }
   </style>
+  <link rel="icon" type="image/svg+xml" href="/app-icon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Rental Connect">
+  <link rel="apple-touch-icon" href="/app-icon.svg">
 </head>
 <body>
   <div id="loading">
@@ -145,7 +249,7 @@
     <div class="mobile-overlay" id="mobileOverlay"></div>
     <aside class="sidebar" id="sidebar">
       <div class="brand">
-        <div class="brand-name">RENTAL CONNECT SA</div>
+        <div style="display:flex;align-items:center;gap:10px"><img src="/app-icon.svg" alt="" width="38" height="38"><div class="brand-name">RENTAL CONNECT SA</div></div>
         <div class="brand-subtitle">LANDLORD PORTAL</div>
       </div>
       <div class="nav-label">MAIN MENU</div>
@@ -156,8 +260,9 @@
       <div class="nav-label">TENANT MANAGEMENT</div>
       <button class="nav-item" data-page="enquiries"><span class="nav-icon">✉</span> Enquiries</button>
       <button class="nav-item" data-page="viewings"><span class="nav-icon">▣</span> Viewing Requests</button>
+      <button class="nav-item" data-page="stay-requests"><span class="nav-icon">▦</span> Stay Bookings</button>
+      <button class="nav-item" data-page="availability"><span class="nav-icon">▣</span> Availability Calendar</button>
       <button class="nav-item" data-page="applications"><span class="nav-icon">▤</span> Applications</button>
-      <button class="nav-item" data-page="tenants"><span class="nav-icon">♙</span> My Tenants</button>
       <div class="nav-label">PROPERTY FINANCES</div>
       <button class="nav-item" data-page="payments"><span class="nav-icon">R</span> Rental Payments</button>
       <button class="nav-item" data-page="reports"><span class="nav-icon">▥</span> Reports & Analytics</button>
@@ -221,6 +326,12 @@
     <div class="stat-label">Monthly Rental Income</div>
     <div class="stat-note">Based on your occupied properties</div>
   </div>
+  <div class="stat-card">
+    <div class="stat-top"><span class="stat-icon">✉</span></div>
+    <div class="stat-value" id="overviewUnreadMessages">—</div>
+    <div class="stat-label">Unread Messages</div>
+    <div class="stat-note">New messages from tenants and guests</div>
+  </div>
 </div>
 
           <div class="section-heading"><div><h2>Quick Actions</h2><p>Access your most important tools</p></div></div>
@@ -230,7 +341,7 @@
             <button class="action-card" data-go="gps"><span class="action-icon">◎</span><strong>Property GPS</strong><span>Locate your rental properties</span></button>
             <button class="action-card" data-go="enquiries"><span class="action-icon">✉</span><strong>View Enquiries</strong><span>Connect with prospective tenants</span></button>
           </div>
-          <div class="panel"><h3>Welcome to your property management centre</h3><p>Your dashboard is ready. As we connect each feature to your database, your actual properties, enquiries, viewing requests and financial information will appear here.</p></div>
+          <div class="panel"><h3>Stay connected with tenants and guests</h3><p>Answer questions, discuss viewing arrangements and keep property conversations in one secure place.</p><a class="gold-button" href="/messages.html">OPEN YOUR MESSAGES</a></div>
         </section>
 
         <section class="page-section" id="page-properties">
@@ -431,8 +542,9 @@
         <section class="page-section" id="page-gps"></section>
         <section class="page-section" id="page-enquiries"></section>
         <section class="page-section" id="page-viewings"></section>
+        <section class="page-section" id="page-stay-requests"></section>
+        <section class="page-section" id="page-availability"></section>
         <section class="page-section" id="page-applications"></section>
-        <section class="page-section" id="page-tenants"></section>
         <section class="page-section" id="page-payments"></section>
         <section class="page-section" id="page-reports"></section>
         <section class="page-section" id="page-maintenance"></section>
@@ -488,7 +600,7 @@
   <script type="module">
     import { createAuthClient } from "https://esm.sh/@neon/auth";
 
-    const AUTH_URL = "https://ep-old-feather-be20j6a6.neonauth.c-9.us-east-2.aws.neon.tech/neondb/auth";
+    const AUTH_URL = import.meta.env.VITE_NEON_AUTH_URL;
     const auth = createAuthClient(AUTH_URL);
 
     let authToken = null;
@@ -1222,7 +1334,242 @@ async function loadDashboardSummary() {
   } catch (error) {
     console.error("Dashboard summary could not be loaded:", error);
   }
+
+  // Keep messaging separate so property stats still work before the
+  // conversations/messages migration is applied.
+  const unreadElement = document.getElementById("overviewUnreadMessages");
+  if (unreadElement) {
+    try {
+      const inbox = await propertyAPI("/api/conversations");
+      const unreadTotal = (inbox.conversations || []).reduce(
+        (total, conversation) => total + (Number(conversation.unread_count) || 0),
+        0
+      );
+      unreadElement.textContent = unreadTotal;
+    } catch (error) {
+      unreadElement.textContent = "—";
+      console.info("Unread message count is unavailable until messaging is enabled.");
+    }
+  }
 }
+
+    async function loadLandlordEnquiries() {
+      const section = document.getElementById("page-enquiries");
+      if (!section) return;
+      const panel = document.getElementById("landlordEnquiriesPanel");
+      if (!panel) return;
+      panel.innerHTML = '<p>Loading property enquiries...</p>';
+      try {
+        const result = await propertyAPI("/api/landlord/enquiries");
+        const enquiries = result.enquiries || [];
+        if (!enquiries.length) {
+          panel.innerHTML = '<div class="empty-state"><h3>No enquiries yet</h3><p>Messages sent through enquiry forms for your properties will appear here. Tenants can also chat with you directly through your secure inbox.</p></div>';
+          return;
+        }
+        panel.innerHTML = enquiries.map(item => {
+          const received = item.created_at ? new Date(item.created_at).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" }) : "";
+          const actions = item.status === "new"
+            ? `<button class="gold-button" type="button" data-enquiry-status="replied" data-id="${escapeHTML(item.id)}">MARK REPLIED</button><button class="danger-button" type="button" data-enquiry-status="closed" data-id="${escapeHTML(item.id)}">CLOSE</button>`
+            : item.status === "replied"
+              ? `<button class="secondary-button" type="button" data-enquiry-status="closed" data-id="${escapeHTML(item.id)}">CLOSE ENQUIRY</button>`
+              : "";
+          return `<article class="panel" style="margin-bottom:14px">
+            <div class="section-heading"><div><h3>${escapeHTML(item.property_title || "Property")}</h3><p>${escapeHTML(item.property_city || "")}</p></div><span class="feature-status">${escapeHTML(item.status || "new")}</span></div>
+            <p><strong>Tenant:</strong> ${escapeHTML(item.tenant_name || "Tenant")}</p>
+            <p><strong>Email:</strong> ${escapeHTML(item.tenant_email || "Not provided")}</p>
+            <p><strong>Phone:</strong> ${escapeHTML(item.tenant_phone || "Not provided")}</p>
+            <p><strong>Enquiry:</strong> ${escapeHTML(item.message || "")}</p>
+            <p class="feature-status">Received ${escapeHTML(received)}</p>
+            <div class="profile-form-actions">${actions}</div>
+          </article>`;
+        }).join("");
+        panel.querySelectorAll("button[data-enquiry-status]").forEach(button => {
+          button.addEventListener("click", async () => {
+            const nextStatus = button.dataset.enquiryStatus;
+            if (!window.confirm(`Change this enquiry to "${nextStatus}"?`)) return;
+            button.disabled = true;
+            try {
+              await propertyAPI(`/api/landlord/enquiries/${encodeURIComponent(button.dataset.id)}/status`, {
+                method: "PATCH",
+                body: JSON.stringify({ status: nextStatus })
+              });
+              await loadLandlordEnquiries();
+              await loadDashboardSummary();
+            } catch (error) {
+              alert(error.message || "Could not update this enquiry.");
+              button.disabled = false;
+            }
+          });
+        });
+      } catch (error) {
+        panel.innerHTML = `<div class="empty-state"><h3>Could not load enquiries</h3><p>${escapeHTML(error.message)}</p><button class="secondary-button" id="retryLandlordEnquiries" type="button">TRY AGAIN</button></div>`;
+        document.getElementById("retryLandlordEnquiries")?.addEventListener("click", loadLandlordEnquiries);
+      }
+    }
+
+    async function loadViewingRequests() {
+      const section = document.getElementById("page-viewings");
+      if (!section) return;
+      section.innerHTML = `
+        <div class="section-heading">
+          <div><h2>Property viewing requests</h2><p>Review appointment requests for your own properties.</p></div>
+          <button class="secondary-button" id="refreshViewingRequests" type="button">REFRESH</button>
+        </div>
+        <div class="panel" id="viewingRequestsPanel" aria-live="polite"><p>Loading viewing requests...</p></div>`;
+      document.getElementById("refreshViewingRequests")?.addEventListener("click", loadViewingRequests);
+      const panel = document.getElementById("viewingRequestsPanel");
+      try {
+        const result = await propertyAPI("/api/landlord/viewing-requests");
+        const requests = result.viewing_requests || [];
+        if (!requests.length) {
+          panel.innerHTML = '<div class="empty-state"><div class="empty-icon">▣</div><h3>No viewing requests yet</h3><p>Requests to view your properties will appear here.</p></div>';
+          return;
+        }
+        panel.innerHTML = requests.map(item => {
+          const requested = item.requested_at ? new Date(item.requested_at).toLocaleString("en-ZA", { dateStyle: "medium", timeStyle: "short" }) : "Date not supplied";
+          const received = item.created_at ? new Date(item.created_at).toLocaleString("en-ZA") : "";
+          return `<article class="panel" style="margin-bottom:14px">
+            <div class="section-heading"><div><h3>${escapeHTML(item.property_title || "Property")}</h3><p>${escapeHTML(item.property_city || "")}</p></div><span class="feature-status">${escapeHTML(item.status || "pending")}</span></div>
+            <p><strong>Requested viewing:</strong> ${escapeHTML(requested)}</p>
+            <p><strong>Tenant:</strong> ${escapeHTML(item.tenant_name || "Tenant")}</p>
+            <p><strong>Email:</strong> ${escapeHTML(item.tenant_email || "Not provided")}</p>
+            <p><strong>Phone:</strong> ${escapeHTML(item.tenant_phone || "Not provided")}</p>
+            ${item.message ? `<p><strong>Message:</strong> ${escapeHTML(item.message)}</p>` : ""}
+            <p class="feature-status">Received ${escapeHTML(received)}</p>
+            <div class="profile-form-actions">
+              ${item.status === "pending" ? `<button class="gold-button" type="button" data-viewing-status="accepted" data-id="${escapeHTML(item.id)}">ACCEPT</button><button class="danger-button" type="button" data-viewing-status="declined" data-id="${escapeHTML(item.id)}">DECLINE</button>` : ""}
+              ${item.status === "accepted" ? `<button class="secondary-button" type="button" data-viewing-status="completed" data-id="${escapeHTML(item.id)}">MARK COMPLETED</button><button class="danger-button" type="button" data-viewing-status="cancelled" data-id="${escapeHTML(item.id)}">CANCEL</button>` : ""}
+            </div>
+          </article>`;
+        }).join("");
+        panel.querySelectorAll("button[data-viewing-status]").forEach(button => {
+          button.addEventListener("click", async () => {
+            const nextStatus = button.dataset.viewingStatus;
+            const requestId = button.dataset.id;
+            if (!window.confirm(`Change this viewing request to "${nextStatus}"?`)) return;
+            button.disabled = true;
+            try {
+              await propertyAPI(`/api/landlord/viewing-requests/${encodeURIComponent(requestId)}/status`, {
+                method: "PATCH",
+                body: JSON.stringify({ status: nextStatus })
+              });
+              await loadViewingRequests();
+              await loadDashboardSummary();
+            } catch (error) {
+              alert(error.message || "Could not update this viewing request.");
+              button.disabled = false;
+            }
+          });
+        });
+      } catch (error) {
+        panel.innerHTML = `<div class="empty-state"><h3>Could not load viewing requests</h3><p>${escapeHTML(error.message)}</p><button class="secondary-button" id="retryViewingRequests" type="button">TRY AGAIN</button></div>`;
+        document.getElementById("retryViewingRequests")?.addEventListener("click", loadViewingRequests);
+      }
+    }
+
+    async function loadAvailabilityCalendar() {
+      const section = document.getElementById("page-availability");
+      if (!section) return;
+      section.innerHTML = `
+        <div class="section-heading"><div><h2>Property availability calendar</h2><p>Block dates when a property is unavailable. Accepted guest stays remain blocked automatically.</p></div><button class="secondary-button" id="refreshAvailability" type="button">REFRESH</button></div>
+        <div class="panel">
+          <div class="form-field"><label for="availabilityProperty">Choose property</label><select id="availabilityProperty"><option value="">Loading your properties…</option></select></div>
+          <div id="availabilityEditor" style="display:none;margin-top:18px">
+            <div class="form-grid">
+              <div class="form-field"><label for="availabilityStart">From date</label><input id="availabilityStart" type="date" required></div>
+              <div class="form-field"><label for="availabilityEnd">To date</label><input id="availabilityEnd" type="date" required></div>
+              <div class="form-field full-width"><label for="availabilityNote">Note (optional)</label><input id="availabilityNote" maxlength="240" placeholder="e.g. Maintenance or personal use"></div>
+            </div>
+            <div class="profile-form-actions"><button class="gold-button" id="blockAvailabilityDates" type="button">BLOCK DATES</button><button class="secondary-button" id="unblockAvailabilityDates" type="button">REMOVE MANUAL BLOCK</button></div>
+            <p id="availabilityMessage" role="status" aria-live="polite"></p>
+            <h3 style="margin-top:22px">Unavailable dates</h3>
+            <div id="availabilityDatesList" aria-live="polite">Choose a property to view its dates.</div>
+          </div>
+        </div>`;
+      const select = document.getElementById("availabilityProperty");
+      const editor = document.getElementById("availabilityEditor");
+      const message = document.getElementById("availabilityMessage");
+      const list = document.getElementById("availabilityDatesList");
+      document.getElementById("refreshAvailability")?.addEventListener("click", loadAvailabilityCalendar);
+      try {
+        const result = await propertyAPI("/api/landlord/properties");
+        const properties = Array.isArray(result.properties) ? result.properties : [];
+        if (!properties.length) { select.innerHTML = '<option value="">No properties listed yet</option>'; return; }
+        select.innerHTML = '<option value="">Select a property</option>' + properties.map(item => '<option value="' + escapeHTML(item.id) + '">' + escapeHTML(item.title || "Untitled property") + ' — ' + escapeHTML(item.city || "") + '</option>').join("");
+        const refreshDates = async () => {
+          const id = select.value;
+          editor.style.display = id ? "block" : "none";
+          if (!id) return;
+          list.textContent = "Loading unavailable dates…";
+          try {
+            const data = await propertyAPI("/api/landlord/properties/" + encodeURIComponent(id) + "/availability");
+            const dates = data.dates || [];
+            if (!dates.length) { list.innerHTML = '<p>No unavailable dates have been marked for this property.</p>'; return; }
+            list.innerHTML = '<div style="display:grid;gap:8px">' + dates.map(item => '<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px solid #333;border-radius:8px"><strong>' + escapeHTML(item.date) + '</strong><span>' + (item.source === "accepted_stay" ? "Accepted guest stay" : "Manually blocked") + (item.note ? " · " + escapeHTML(item.note) : "") + '</span></div>').join("") + '</div>';
+          } catch (error) { list.textContent = error.message; }
+        };
+        select.addEventListener("change", refreshDates);
+        document.getElementById("blockAvailabilityDates").addEventListener("click", async () => {
+          const start = document.getElementById("availabilityStart").value;
+          const end = document.getElementById("availabilityEnd").value || start;
+          if (!start || end < start) { message.textContent = "Choose a valid date range."; return; }
+          const button = document.getElementById("blockAvailabilityDates"); button.disabled = true;
+          try {
+            const saved = await propertyAPI("/api/landlord/properties/" + encodeURIComponent(select.value) + "/availability", {method:"POST",body:JSON.stringify({start_date:start,end_date:end,note:document.getElementById("availabilityNote").value})});
+            message.textContent = saved.message + " (" + saved.saved_count + " dates).";
+            await refreshDates();
+          } catch(error) { message.textContent = error.message; }
+          finally { button.disabled = false; }
+        });
+        document.getElementById("unblockAvailabilityDates").addEventListener("click", async () => {
+          const start = document.getElementById("availabilityStart").value;
+          const end = document.getElementById("availabilityEnd").value || start;
+          if (!start || end < start) { message.textContent = "Choose a valid date range."; return; }
+          const button = document.getElementById("unblockAvailabilityDates"); button.disabled = true;
+          try {
+            const removed = await propertyAPI("/api/landlord/properties/" + encodeURIComponent(select.value) + "/availability", {method:"DELETE",body:JSON.stringify({start_date:start,end_date:end})});
+            message.textContent = removed.message + " (" + removed.removed_count + " manual dates removed).";
+            await refreshDates();
+          } catch(error) { message.textContent = error.message; }
+          finally { button.disabled = false; }
+        });
+      } catch (error) {
+        select.innerHTML = '<option value="">Could not load properties</option>';
+        message.textContent = error.message;
+      }
+    }
+
+    async function loadStayRequests() {
+      const section = document.getElementById("page-stay-requests");
+      if (!section) return;
+      section.innerHTML = `<div class="section-heading"><div><h2>Holiday stay requests</h2><p>Requests are not bookings until you accept them.</p></div><button class="secondary-button" id="refreshStayRequests" type="button">REFRESH</button></div><div class="panel" id="stayRequestsPanel" aria-live="polite"><p>Loading stay requests…</p></div>`;
+      document.getElementById("refreshStayRequests")?.addEventListener("click", loadStayRequests);
+      const panel = document.getElementById("stayRequestsPanel");
+      try {
+        const result = await propertyAPI("/api/landlord/stay-requests");
+        const requests = result.stay_requests || [];
+        if (!requests.length) { panel.innerHTML = '<div class="empty-state"><div class="empty-icon">▦</div><h3>No stay requests yet</h3><p>Guest date requests for your nightly-rate listings will appear here.</p></div>'; return; }
+        panel.innerHTML = requests.map(item => `<article class="panel" style="margin-bottom:14px">
+          <div class="section-heading"><div><h3>${escapeHTML(item.property_title || "Property")}</h3><p>${escapeHTML(item.property_city || "")}</p></div><span class="feature-status">${escapeHTML(item.status)}</span></div>
+          <p><strong>Check-in:</strong> ${escapeHTML(item.check_in)} &nbsp; <strong>Check-out:</strong> ${escapeHTML(item.check_out)}</p>
+          <p><strong>Guests:</strong> ${escapeHTML(item.guests)} &nbsp; <strong>Guest:</strong> ${escapeHTML(item.guest_name || "Guest")}</p>
+          <p><strong>Email:</strong> ${escapeHTML(item.guest_email || "Not provided")}</p>
+          ${item.guest_phone ? `<p><strong>Phone:</strong> ${escapeHTML(item.guest_phone)}</p>` : ""}
+          ${item.message ? `<p><strong>Message:</strong> ${escapeHTML(item.message)}</p>` : ""}
+          <div class="profile-form-actions">${item.status === "pending" ? `<button class="gold-button" type="button" data-stay-status="accepted" data-id="${escapeHTML(item.id)}">ACCEPT REQUEST</button><button class="danger-button" type="button" data-stay-status="declined" data-id="${escapeHTML(item.id)}">DECLINE</button>` : ""}</div>
+        </article>`).join("");
+        panel.querySelectorAll("button[data-stay-status]").forEach(button => button.addEventListener("click", async () => {
+          button.disabled = true;
+          try {
+            await propertyAPI("/api/landlord/stay-requests/" + encodeURIComponent(button.dataset.id) + "/status", {method:"PATCH",body:JSON.stringify({status:button.dataset.stayStatus})});
+            await loadStayRequests();
+          } catch(error) { alert(error.message || "Could not update this request."); button.disabled=false; }
+        }));
+      } catch(error) {
+        panel.innerHTML = `<div class="empty-state"><h3>Could not load stay requests</h3><p>${escapeHTML(error.message)}</p><button class="secondary-button" id="retryStayRequests" type="button">TRY AGAIN</button></div>`;
+        document.getElementById("retryStayRequests")?.addEventListener("click", loadStayRequests);
+      }
+    }
 
     function showPropertyMessage(message, isError = false) {
       if (!propertyMessage) return;
@@ -2143,10 +2490,11 @@ await loadDashboardSummary();
 
     const sectionInfo = {
       gps:{title:"GPS & LOCATIONS",icon:"◎",heading:"Property Location Management",description:"Pinpoint your property's physical location using GPS, an interactive map or manual address search.",features:["Use current GPS location","Interactive movable map pin","Latitude and longitude","Search by street or suburb","Satellite and standard map views","Nearby landmarks","Google Maps directions","Approximate public location controls"]},
-      enquiries:{title:"ENQUIRIES",icon:"✉",heading:"Prospective Tenant Enquiries",description:"Manage messages and questions from people interested in your properties.",features:["View incoming enquiries","Respond to prospective tenants","Track enquiry status","Contact tenants through WhatsApp","Receive new enquiry notifications"]},
+      enquiries:{title:"MESSAGES & ENQUIRIES",icon:"✉",heading:"Conversations with Prospective Tenants and Guests",description:"Reply to people interested in your properties and keep every conversation connected to its listing.",features:["Private property-linked conversations","Reply to tenant and traveller questions","See your recent conversations","Keep messages in one secure inbox","Continue conversations from any device"]},
       viewings:{title:"VIEWING REQUESTS",icon:"▣",heading:"Property Viewing Calendar",description:"Manage appointments with prospective tenants.",features:["View requested appointments","Approve or reject requests","Reschedule viewings","Calendar overview","Viewing reminders"]},
+      "stay-requests":{title:"STAY BOOKINGS",icon:"▦",heading:"Holiday Stay Requests",description:"Review date requests from guests for your short-stay properties.",features:["Review requested check-in and check-out dates","See guest counts and messages","Accept or decline stay requests","Avoid overlapping confirmed stays"]},
+      availability:{title:"AVAILABILITY CALENDAR",icon:"▣",heading:"Manage property availability",description:"Block dates when your property cannot accept guests, and review dates already reserved by accepted stays.",features:[]},
       applications:{title:"RENTAL APPLICATIONS",icon:"▤",heading:"Manage Rental Applications",description:"Review prospective tenants and track their application progress.",features:["View submitted applications","Review applicant information","Track application progress","Update application status","Manage application documents"]},
-      tenants:{title:"MY TENANTS",icon:"♙",heading:"Tenant Management",description:"Keep your tenant information and tenancy records organised.",features:["Tenant contact details","Property occupancy records","Tenancy start and end dates","Rental agreement information","Tenant communication"]},
       payments:{title:"RENTAL PAYMENTS",icon:"R",heading:"Rental Payment Management",description:"Track rental payments, outstanding balances and payment history.",features:["Record rental payments","Track outstanding rent","Payment history","Monthly rental summaries","Future secure payment integration"]},
       reports:{title:"REPORTS & ANALYTICS",icon:"▥",heading:"Rental Business Performance",description:"Understand how your rental properties are performing.",features:["Monthly rental income","Property occupancy reports","Enquiry statistics","Application performance","Downloadable business reports"]},
       maintenance:{title:"MAINTENANCE",icon:"⚒",heading:"Property Maintenance",description:"Manage property repair requests and maintenance activities.",features:["Receive maintenance requests","View reported problems","Upload repair photographs","Track repair progress","Record maintenance costs"]},
@@ -2181,13 +2529,36 @@ await loadDashboardSummary();
   }
 
   if (page === "properties") loadProperties();
+  if (page === "viewings") loadViewingRequests();
+  if (page === "stay-requests") loadStayRequests();
+  if (page === "availability") loadAvailabilityCalendar();
 
-  if (info && page !== "properties" && page !== "add-property" && page !== "profile") {
-    selectedSection.innerHTML = `
-      <div class="section-heading"><div><h2>${info.heading}</h2><p>${info.description}</p></div><span class="feature-status">FEATURE IN DEVELOPMENT</span></div>
-      <div class="panel empty-state"><div class="empty-icon">${info.icon}</div><h3>${info.heading}</h3><p>This section is part of your RENTAL CONNECT SA landlord management system. We will connect it to your database and make its functions operational during the development stages.</p><span class="feature-status">DATABASE CONNECTION COMING NEXT</span></div>
-      <div class="panel"><h3>Planned features</h3><div class="feature-list">${info.features.map(feature => `<div>✓ &nbsp; ${feature}</div>`).join("")}</div></div>
-    `;
+  if (info && page !== "properties" && page !== "add-property" && page !== "profile" && page !== "viewings" && page !== "stay-requests" && page !== "availability") {
+    if (page === "enquiries") {
+      selectedSection.innerHTML = `
+        <div class="section-heading">
+          <div><h2>${info.heading}</h2><p>Manage property enquiries and continue private conversations with prospective tenants.</p></div>
+          <a class="gold-button" href="/messages.html">OPEN SECURE MESSAGES</a>
+        </div>
+        <div class="panel">
+          <div class="section-heading"><div><h3>Property enquiries</h3><p>Review, mark as replied or close enquiries sent about your listings.</p></div><button class="secondary-button" id="refreshLandlordEnquiries" type="button">REFRESH</button></div>
+          <div id="landlordEnquiriesPanel" aria-live="polite"><p>Loading enquiries...</p></div>
+        </div>
+        <div class="panel">
+          <h3>Private owner–tenant messaging</h3>
+          <p>Use your secure inbox to chat directly with people interested in your properties.</p>
+          <a class="gold-button" href="/messages.html">GO TO MY INBOX</a>
+        </div>
+      `;
+      loadLandlordEnquiries();
+      document.getElementById("refreshLandlordEnquiries")?.addEventListener("click", loadLandlordEnquiries);
+    } else {
+      selectedSection.innerHTML = `
+        <div class="section-heading"><div><h2>${info.heading}</h2><p>${info.description}</p></div><span class="feature-status">FEATURE IN DEVELOPMENT</span></div>
+        <div class="panel empty-state"><div class="empty-icon">${info.icon}</div><h3>${info.heading}</h3><p>This section is part of your RENTAL CONNECT SA landlord management system. Its database functions are being built and tested before they are made available.</p><span class="feature-status">COMING IN A FUTURE UPDATE</span></div>
+        <div class="panel"><h3>Planned features</h3><div class="feature-list">${info.features.map(feature => `<div>✓ &nbsp; ${feature}</div>`).join("")}</div></div>
+      `;
+    }
   }
 
   document.getElementById("sidebar").classList.remove("open");
@@ -2276,5 +2647,7 @@ document.getElementById("mobileOverlay").addEventListener("click", () => {
 
     verifyLandlord();
   </script>
+
+<script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("/service-worker.js").catch(() => {})); }</script>
 </body>
 </html>
