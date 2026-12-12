@@ -225,6 +225,20 @@ function requireOwnerAdmin(req, res, next) {
   next();
 }
 
+// Record administrator actions without storing private message contents or credentials.
+async function recordAdminAudit(action, entityType, entityId, summary, metadata = {}) {
+  try {
+    await pool.query(
+      `INSERT INTO public.admin_audit_log
+        (actor_label, action, entity_type, entity_id, summary, metadata)
+       VALUES ('Private owner', $1, $2, $3, $4, $5::jsonb)`,
+      [action, entityType, String(entityId), summary, JSON.stringify(metadata)]
+    );
+  } catch (error) {
+    console.error("Admin audit log write failed:", error.message);
+  }
+}
+
 // Require an active landlord account
 async function requireLandlord(req, res, next) {
   try {
@@ -2087,6 +2101,7 @@ app.patch("/api/admin/landlord-contact-messages/:id/status", requireOwnerAdmin, 
       [status, id]
     );
     if (!result.rows.length) return res.status(404).json({ success: false, message: "Contact message not found." });
+    await recordAdminAudit("landlord_enquiry_reviewed", "landlord_enquiry", result.rows[0].id, "Prospective landlord enquiry review status updated.", { status: result.rows[0].status });
     return res.json({ success: true, contact_message: result.rows[0] });
   } catch (error) { next(error); }
 });
@@ -2141,6 +2156,7 @@ app.delete("/api/admin/users/:id", requireOwnerAdmin, async (req, res, next) => 
     const result = await pool.query(`UPDATE public.users SET account_status = 'closed', updated_at = NOW()
       WHERE id = $1 AND role <> 'admin' RETURNING id, full_name, account_status`, [req.params.id]);
     if (!result.rows.length) return res.status(404).json({ success: false, message: "Member not found or protected administrator account." });
+    await recordAdminAudit("member_closed", "member", result.rows[0].id, "Member account closed.", { account_status: result.rows[0].account_status });
     return res.json({ success: true, member: result.rows[0] });
   } catch (error) { next(error); }
 });
@@ -2151,6 +2167,7 @@ app.delete("/api/admin/properties/:id", requireOwnerAdmin, async (req, res, next
     const result = await pool.query(`UPDATE public.properties SET listing_status = 'removed', updated_at = NOW()
       WHERE id = $1 RETURNING id, title, listing_status`, [req.params.id]);
     if (!result.rows.length) return res.status(404).json({ success: false, message: "Property not found." });
+    await recordAdminAudit("property_removed", "property", result.rows[0].id, "Property listing removed from the marketplace.", { listing_status: result.rows[0].listing_status });
     return res.json({ success: true, property: result.rows[0] });
   } catch (error) { next(error); }
 });
@@ -2164,7 +2181,21 @@ app.patch("/api/admin/stay-requests/:id/status", requireOwnerAdmin, async (req, 
     const result = await pool.query(`UPDATE public.stay_requests SET status = $1, updated_at = NOW()
       WHERE id = $2 RETURNING id, status`, [status, req.params.id]);
     if (!result.rows.length) return res.status(404).json({ success: false, message: "Stay request not found." });
+    await recordAdminAudit("stay_request_status_changed", "stay_request", result.rows[0].id, "Stay request status updated.", { status: result.rows[0].status });
     return res.json({ success: true, stay_request: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+// Private audit history for administrator actions.
+app.get("/api/admin/audit-log", requireOwnerAdmin, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, actor_label, action, entity_type, entity_id, summary, metadata, created_at
+       FROM public.admin_audit_log
+       ORDER BY created_at DESC
+       LIMIT 250`
+    );
+    return res.json({ success: true, entries: result.rows });
   } catch (error) { next(error); }
 });
 
@@ -2215,6 +2246,7 @@ app.patch("/api/admin/users/:id/status", requireOwnerAdmin, async (req, res, nex
       [status, req.params.id]
     );
     if (!result.rows.length) return res.status(404).json({ success:false, message:"User not found or administrator accounts cannot be changed here." });
+    await recordAdminAudit("member_status_changed", "member", result.rows[0].id, "Member account status changed.", { account_status: result.rows[0].account_status });
     res.json({ success:true, user:result.rows[0] });
   } catch (error) { next(error); }
 });
@@ -2232,6 +2264,7 @@ app.patch("/api/admin/properties/:id/status", requireOwnerAdmin, async (req, res
       [status, req.params.id]
     );
     if (!result.rows.length) return res.status(404).json({ success:false, message:"Property not found." });
+    await recordAdminAudit("property_status_changed", "property", result.rows[0].id, "Property listing status changed.", { listing_status: result.rows[0].listing_status });
     res.json({ success:true, property:result.rows[0] });
   } catch (error) { next(error); }
 });
@@ -2255,6 +2288,7 @@ app.patch("/api/admin/landlord-applications/:id/status", requireOwnerAdmin, asyn
       [status === "approved" ? "verified" : "rejected", req.params.id]
     );
     if (!result.rows.length) return res.status(404).json({ success: false, message: "Landlord application not found." });
+    await recordAdminAudit("landlord_application_decided", "landlord", result.rows[0].user_id, "Landlord application decision recorded.", { verification_status: result.rows[0].verification_status });
     return res.json({ success: true, application: result.rows[0] });
   } catch (error) { next(error); }
 });
@@ -2671,7 +2705,19 @@ ALTER TABLE public.landlord_contact_messages
   DROP CONSTRAINT IF EXISTS landlord_contact_messages_status_check;
 ALTER TABLE public.landlord_contact_messages
   ADD CONSTRAINT landlord_contact_messages_status_check
-  CHECK (status IN ('new', 'contacted', 'invited_to_apply', 'not_proceeding', 'handled'));`).catch(error => console.error("Landlord contact inbox schema check failed:", error.message));
+  CHECK (status IN ('new', 'contacted', 'invited_to_apply', 'not_proceeding', 'handled'));
+pool.query(`CREATE TABLE IF NOT EXISTS public.admin_audit_log (
+  id BIGSERIAL PRIMARY KEY,
+  actor_label VARCHAR(80) NOT NULL DEFAULT 'Private owner',
+  action VARCHAR(80) NOT NULL,
+  entity_type VARCHAR(60) NOT NULL,
+  entity_id VARCHAR(100) NOT NULL,
+  summary VARCHAR(240) NOT NULL,
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS admin_audit_log_created_at_idx
+  ON public.admin_audit_log (created_at DESC);`).catch(error => console.error("Admin audit log schema check failed:", error.message));`).catch(error => console.error("Landlord contact inbox schema check failed:", error.message));
 
 // Start server
 const PORT = process.env.PORT || 3000;
