@@ -661,8 +661,22 @@ async function handleSubmit(event) {
           await updateAuthNavigation();
           const role = accountData.account?.role;
           if (window.location.search.includes("landlord-login=1")) {
-            if (role !== "landlord") {
-              throw new Error("This sign-in page is for approved landlord accounts. Please use your tenant account on the public marketplace.");
+            const statusToken = await getAuthToken();
+            const statusResponse = await fetch("/api/landlord/login-status", {
+              headers: { Authorization: `Bearer ${statusToken}` }
+            });
+            const landlordStatus = await statusResponse.json();
+            if (!statusResponse.ok || !landlordStatus.success) {
+              throw new Error(landlordStatus.message || "We could not verify this landlord account.");
+            }
+            if (!landlordStatus.isLandlord) {
+              throw new Error("This email is not registered as a landlord account. Please use your tenant sign-in on the public marketplace.");
+            }
+            if (!landlordStatus.approved) {
+              showMessage("Your landlord account is signed in, but Admin approval is still pending. You will be able to open the landlord dashboard once approved.");
+              button.disabled = false;
+              button.textContent = "SIGN IN";
+              return;
             }
             showMessage("Welcome back! Opening your landlord dashboard...");
             setTimeout(() => { window.location.href = "/landlord/dashboard"; }, 900);
