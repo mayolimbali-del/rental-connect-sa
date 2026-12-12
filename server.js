@@ -1987,6 +1987,83 @@ app.post("/api/account/ensure", requireAuth, async (req, res, next) => {
 });
 
 
+// Administrator activity monitoring and moderation.
+app.get("/api/admin/activity", requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const [enquiries, viewings, stays, conversations] = await Promise.all([
+      pool.query(`SELECT e.id, e.message, e.status, e.created_at, p.title AS property_title,
+        u.full_name AS tenant_name, u.email AS tenant_email, l.full_name AS landlord_name
+        FROM public.enquiries e
+        JOIN public.properties p ON p.id = e.property_id
+        JOIN public.users u ON u.id = e.tenant_id
+        LEFT JOIN public.users l ON l.id = p.landlord_id
+        ORDER BY e.created_at DESC LIMIT 100`),
+      pool.query(`SELECT v.id, v.requested_at, v.message, v.status, v.created_at,
+        p.title AS property_title, u.full_name AS tenant_name, u.email AS tenant_email,
+        l.full_name AS landlord_name
+        FROM public.viewing_requests v
+        JOIN public.properties p ON p.id = v.property_id
+        JOIN public.users u ON u.id = v.tenant_id
+        LEFT JOIN public.users l ON l.id = p.landlord_id
+        ORDER BY v.created_at DESC LIMIT 100`),
+      pool.query(`SELECT r.id, r.check_in, r.check_out, r.guests, r.message, r.status, r.created_at,
+        p.title AS property_title, u.full_name AS guest_name, u.email AS guest_email,
+        l.full_name AS landlord_name
+        FROM public.stay_requests r
+        JOIN public.properties p ON p.id = r.property_id
+        JOIN public.users u ON u.id = r.guest_id
+        LEFT JOIN public.users l ON l.id = p.landlord_id
+        ORDER BY r.created_at DESC LIMIT 100`),
+      pool.query(`SELECT c.id, c.property_title, c.updated_at,
+        t.full_name AS tenant_name, t.email AS tenant_email,
+        l.full_name AS landlord_name,
+        (SELECT COUNT(*)::int FROM public.messages m WHERE m.conversation_id = c.id) AS message_count,
+        (SELECT MAX(m.created_at) FROM public.messages m WHERE m.conversation_id = c.id) AS last_message_at
+        FROM public.conversations c
+        JOIN public.users t ON t.id = c.tenant_id
+        JOIN public.users l ON l.id = c.landlord_id
+        ORDER BY c.updated_at DESC LIMIT 100`)
+    ]);
+    return res.json({ success: true, enquiries: enquiries.rows, viewing_requests: viewings.rows,
+      stay_requests: stays.rows, conversations: conversations.rows });
+  } catch (error) { next(error); }
+});
+
+// "Delete" is a reversible administrative archive: retain linked records for audit/history.
+app.delete("/api/admin/users/:id", requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    if (!isValidUuid(req.params.id)) return res.status(400).json({ success: false, message: "Invalid member ID." });
+    if (req.params.id === req.adminUser.id) return res.status(400).json({ success: false, message: "You cannot close your own administrator account." });
+    const result = await pool.query(`UPDATE public.users SET account_status = 'closed', updated_at = NOW()
+      WHERE id = $1 AND role <> 'admin' RETURNING id, full_name, account_status`, [req.params.id]);
+    if (!result.rows.length) return res.status(404).json({ success: false, message: "Member not found or protected administrator account." });
+    return res.json({ success: true, member: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+app.delete("/api/admin/properties/:id", requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    if (!isValidUuid(req.params.id)) return res.status(400).json({ success: false, message: "Invalid property ID." });
+    const result = await pool.query(`UPDATE public.properties SET listing_status = 'removed', updated_at = NOW()
+      WHERE id = $1 RETURNING id, title, listing_status`, [req.params.id]);
+    if (!result.rows.length) return res.status(404).json({ success: false, message: "Property not found." });
+    return res.json({ success: true, property: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
+app.patch("/api/admin/stay-requests/:id/status", requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    if (!isValidUuid(req.params.id)) return res.status(400).json({ success: false, message: "Invalid stay request ID." });
+    const status = typeof req.body.status === "string" ? req.body.status.trim().toLowerCase() : "";
+    if (!["pending", "accepted", "declined", "cancelled", "completed"].includes(status))
+      return res.status(400).json({ success: false, message: "Choose a valid stay request status." });
+    const result = await pool.query(`UPDATE public.stay_requests SET status = $1, updated_at = NOW()
+      WHERE id = $2 RETURNING id, status`, [status, req.params.id]);
+    if (!result.rows.length) return res.status(404).json({ success: false, message: "Stay request not found." });
+    return res.json({ success: true, stay_request: result.rows[0] });
+  } catch (error) { next(error); }
+});
+
 // Administrator overview and platform management APIs.
 app.get("/api/admin/overview", requireAuth, requireAdmin, async (req, res, next) => {
   try {
