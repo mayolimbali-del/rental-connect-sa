@@ -261,6 +261,7 @@
       <button class="nav-item" data-page="enquiries"><span class="nav-icon">✉</span> Enquiries</button>
       <button class="nav-item" data-page="viewings"><span class="nav-icon">▣</span> Viewing Requests</button>
       <button class="nav-item" data-page="stay-requests"><span class="nav-icon">▦</span> Stay Bookings</button>
+      <button class="nav-item" data-page="availability"><span class="nav-icon">▣</span> Availability Calendar</button>
       <button class="nav-item" data-page="applications"><span class="nav-icon">▤</span> Applications</button>
       <button class="nav-item" data-page="tenants"><span class="nav-icon">♙</span> My Tenants</button>
       <div class="nav-label">PROPERTY FINANCES</div>
@@ -543,6 +544,7 @@
         <section class="page-section" id="page-enquiries"></section>
         <section class="page-section" id="page-viewings"></section>
         <section class="page-section" id="page-stay-requests"></section>
+        <section class="page-section" id="page-availability"></section>
         <section class="page-section" id="page-applications"></section>
         <section class="page-section" id="page-tenants"></section>
         <section class="page-section" id="page-payments"></section>
@@ -1464,6 +1466,78 @@ async function loadDashboardSummary() {
       } catch (error) {
         panel.innerHTML = `<div class="empty-state"><h3>Could not load viewing requests</h3><p>${escapeHTML(error.message)}</p><button class="secondary-button" id="retryViewingRequests" type="button">TRY AGAIN</button></div>`;
         document.getElementById("retryViewingRequests")?.addEventListener("click", loadViewingRequests);
+      }
+    }
+
+    async function loadAvailabilityCalendar() {
+      const section = document.getElementById("page-availability");
+      if (!section) return;
+      section.innerHTML = `
+        <div class="section-heading"><div><h2>Property availability calendar</h2><p>Block dates when a property is unavailable. Accepted guest stays remain blocked automatically.</p></div><button class="secondary-button" id="refreshAvailability" type="button">REFRESH</button></div>
+        <div class="panel">
+          <div class="form-field"><label for="availabilityProperty">Choose property</label><select id="availabilityProperty"><option value="">Loading your properties…</option></select></div>
+          <div id="availabilityEditor" style="display:none;margin-top:18px">
+            <div class="form-grid">
+              <div class="form-field"><label for="availabilityStart">From date</label><input id="availabilityStart" type="date" required></div>
+              <div class="form-field"><label for="availabilityEnd">To date</label><input id="availabilityEnd" type="date" required></div>
+              <div class="form-field full-width"><label for="availabilityNote">Note (optional)</label><input id="availabilityNote" maxlength="240" placeholder="e.g. Maintenance or personal use"></div>
+            </div>
+            <div class="profile-form-actions"><button class="gold-button" id="blockAvailabilityDates" type="button">BLOCK DATES</button><button class="secondary-button" id="unblockAvailabilityDates" type="button">REMOVE MANUAL BLOCK</button></div>
+            <p id="availabilityMessage" role="status" aria-live="polite"></p>
+            <h3 style="margin-top:22px">Unavailable dates</h3>
+            <div id="availabilityDatesList" aria-live="polite">Choose a property to view its dates.</div>
+          </div>
+        </div>`;
+      const select = document.getElementById("availabilityProperty");
+      const editor = document.getElementById("availabilityEditor");
+      const message = document.getElementById("availabilityMessage");
+      const list = document.getElementById("availabilityDatesList");
+      document.getElementById("refreshAvailability")?.addEventListener("click", loadAvailabilityCalendar);
+      try {
+        const result = await propertyAPI("/api/landlord/properties");
+        const properties = Array.isArray(result.properties) ? result.properties : [];
+        if (!properties.length) { select.innerHTML = '<option value="">No properties listed yet</option>'; return; }
+        select.innerHTML = '<option value="">Select a property</option>' + properties.map(item => '<option value="' + escapeHTML(item.id) + '">' + escapeHTML(item.title || "Untitled property") + ' — ' + escapeHTML(item.city || "") + '</option>').join("");
+        const refreshDates = async () => {
+          const id = select.value;
+          editor.style.display = id ? "block" : "none";
+          if (!id) return;
+          list.textContent = "Loading unavailable dates…";
+          try {
+            const data = await propertyAPI("/api/landlord/properties/" + encodeURIComponent(id) + "/availability");
+            const dates = data.dates || [];
+            if (!dates.length) { list.innerHTML = '<p>No unavailable dates have been marked for this property.</p>'; return; }
+            list.innerHTML = '<div style="display:grid;gap:8px">' + dates.map(item => '<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px solid #333;border-radius:8px"><strong>' + escapeHTML(item.date) + '</strong><span>' + (item.source === "accepted_stay" ? "Accepted guest stay" : "Manually blocked") + (item.note ? " · " + escapeHTML(item.note) : "") + '</span></div>').join("") + '</div>';
+          } catch (error) { list.textContent = error.message; }
+        };
+        select.addEventListener("change", refreshDates);
+        document.getElementById("blockAvailabilityDates").addEventListener("click", async () => {
+          const start = document.getElementById("availabilityStart").value;
+          const end = document.getElementById("availabilityEnd").value || start;
+          if (!start || end < start) { message.textContent = "Choose a valid date range."; return; }
+          const button = document.getElementById("blockAvailabilityDates"); button.disabled = true;
+          try {
+            const saved = await propertyAPI("/api/landlord/properties/" + encodeURIComponent(select.value) + "/availability", {method:"POST",body:JSON.stringify({start_date:start,end_date:end,note:document.getElementById("availabilityNote").value})});
+            message.textContent = saved.message + " (" + saved.saved_count + " dates).";
+            await refreshDates();
+          } catch(error) { message.textContent = error.message; }
+          finally { button.disabled = false; }
+        });
+        document.getElementById("unblockAvailabilityDates").addEventListener("click", async () => {
+          const start = document.getElementById("availabilityStart").value;
+          const end = document.getElementById("availabilityEnd").value || start;
+          if (!start || end < start) { message.textContent = "Choose a valid date range."; return; }
+          const button = document.getElementById("unblockAvailabilityDates"); button.disabled = true;
+          try {
+            const removed = await propertyAPI("/api/landlord/properties/" + encodeURIComponent(select.value) + "/availability", {method:"DELETE",body:JSON.stringify({start_date:start,end_date:end})});
+            message.textContent = removed.message + " (" + removed.removed_count + " manual dates removed).";
+            await refreshDates();
+          } catch(error) { message.textContent = error.message; }
+          finally { button.disabled = false; }
+        });
+      } catch (error) {
+        select.innerHTML = '<option value="">Could not load properties</option>';
+        message.textContent = error.message;
       }
     }
 
@@ -2421,6 +2495,7 @@ await loadDashboardSummary();
       enquiries:{title:"MESSAGES & ENQUIRIES",icon:"✉",heading:"Conversations with Prospective Tenants and Guests",description:"Reply to people interested in your properties and keep every conversation connected to its listing.",features:["Private property-linked conversations","Reply to tenant and traveller questions","See your recent conversations","Keep messages in one secure inbox","Continue conversations from any device"]},
       viewings:{title:"VIEWING REQUESTS",icon:"▣",heading:"Property Viewing Calendar",description:"Manage appointments with prospective tenants.",features:["View requested appointments","Approve or reject requests","Reschedule viewings","Calendar overview","Viewing reminders"]},
       "stay-requests":{title:"STAY BOOKINGS",icon:"▦",heading:"Holiday Stay Requests",description:"Review date requests from guests for your short-stay properties.",features:["Review requested check-in and check-out dates","See guest counts and messages","Accept or decline stay requests","Avoid overlapping confirmed stays"]},
+      availability:{title:"AVAILABILITY CALENDAR",icon:"▣",heading:"Manage property availability",description:"Block dates when your property cannot accept guests, and review dates already reserved by accepted stays.",features:[]},
       applications:{title:"RENTAL APPLICATIONS",icon:"▤",heading:"Manage Rental Applications",description:"Review prospective tenants and track their application progress.",features:["View submitted applications","Review applicant information","Track application progress","Update application status","Manage application documents"]},
       tenants:{title:"MY TENANTS",icon:"♙",heading:"Tenant Management",description:"Keep your tenant information and tenancy records organised.",features:["Tenant contact details","Property occupancy records","Tenancy start and end dates","Rental agreement information","Tenant communication"]},
       payments:{title:"RENTAL PAYMENTS",icon:"R",heading:"Rental Payment Management",description:"Track rental payments, outstanding balances and payment history.",features:["Record rental payments","Track outstanding rent","Payment history","Monthly rental summaries","Future secure payment integration"]},
@@ -2459,6 +2534,7 @@ await loadDashboardSummary();
   if (page === "properties") loadProperties();
   if (page === "viewings") loadViewingRequests();
   if (page === "stay-requests") loadStayRequests();
+  if (page === "availability") loadAvailabilityCalendar();
 
   if (info && page !== "properties" && page !== "add-property" && page !== "profile" && page !== "viewings" && page !== "stay-requests") {
     if (page === "enquiries") {
