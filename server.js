@@ -2095,7 +2095,11 @@ app.get("/api/admin/overview", requireOwnerAdmin, async (req, res, next) => {
         (SELECT COUNT(*)::int FROM public.users WHERE account_status = 'suspended') AS suspended_users,
         (SELECT COUNT(*)::int FROM public.properties) AS total_properties,
         (SELECT COUNT(*)::int FROM public.properties WHERE listing_status = 'published') AS published_properties,
-        (SELECT COUNT(*)::int FROM public.properties WHERE listing_status = 'pending') AS pending_properties`),
+        (SELECT COUNT(*)::int FROM public.properties WHERE listing_status = 'pending') AS pending_properties,
+        (SELECT COUNT(*)::int FROM public.enquiries) AS total_enquiries,
+        (SELECT COUNT(*)::int FROM public.viewing_requests) AS total_viewing_requests,
+        (SELECT COUNT(*)::int FROM public.stay_requests) AS total_stay_requests,
+        (SELECT COUNT(*)::int FROM public.conversations) AS total_conversations`),
       pool.query(`SELECT id, full_name, email, role, account_status, created_at
         FROM public.users ORDER BY created_at DESC LIMIT 100`),
       pool.query(`SELECT p.id, p.title, p.city, p.suburb, p.listing_status,
