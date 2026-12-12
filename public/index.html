@@ -88,7 +88,18 @@
         <article class="step"><div class="step-num">03</div><h3>Move or travel</h3><p>Arrange the next steps directly and make your stay count.</p></article>
       </div>
     </div></section>
-    <section class="wrap" id="hosts"><div class="host-cta"><div><h2>Your property deserves to be discovered.</h2><p>Are you a landlord, property agent, guesthouse owner or holiday host? Bring your listing to RENTAL CONNECT SA and connect with people searching for their next place.</p></div><a href="/landlord" class="btn btn-gold" id="landlordJoinBtn">Join as a host</a></div></section>
+    <section class="wrap" id="hosts"><div class="host-cta"><div><h2>Your property deserves to be discovered.</h2><p>Are you a landlord, property agent, guesthouse owner or holiday host? Bring your listing to RENTAL CONNECT SA and connect with people searching for their next place.</p></div><div style="display:flex;gap:10px;flex-wrap:wrap"><a href="/landlord" class="btn btn-gold" id="landlordJoinBtn">Join as a host</a><a href="#landlordContactForm" class="btn btn-light">Message Admin</a></div></div>
+      <div class="search-card" style="margin-top:18px" id="landlordContactForm"><div class="search-head"><h2>Landlord / host enquiry</h2><span>No account or sign-in needed</span></div>
+        <p style="font-size:13px;line-height:1.6;color:var(--muted)">Interested in listing a property or partnering with RENTAL CONNECT SA? Leave a message for our Admin team. Your message is private and will not appear publicly.</p>
+        <form id="hostContactForm" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+          <div class="field"><label for="hostContactName">Your name *</label><input id="hostContactName" name="name" required maxlength="120" autocomplete="name"></div>
+          <div class="field"><label for="hostContactEmail">Email address</label><input id="hostContactEmail" name="email" type="email" maxlength="254" autocomplete="email"></div>
+          <div class="field"><label for="hostContactPhone">Phone number</label><input id="hostContactPhone" name="phone" type="tel" maxlength="40" autocomplete="tel"></div>
+          <div class="field" style="grid-column:1/-1"><label for="hostContactMessage">Your message *</label><textarea id="hostContactMessage" name="message" required minlength="10" maxlength="5000" rows="5" style="width:100%;border:1px solid #dce2ea;border-radius:8px;padding:12px;resize:vertical" placeholder="Tell us about the property or how you would like to work with us."></textarea></div>
+          <div style="grid-column:1/-1;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn btn-dark" id="hostContactSubmit" type="submit">Send message to Admin</button><span id="hostContactStatus" role="status" aria-live="polite" style="font-size:12px;color:var(--muted)"></span></div>
+        </form>
+      </div>
+    </section>
   </main>
   <footer id="account"><div class="wrap">
     <div class="footer-grid"><div><div class="footer-title">RENTAL <b>CONNECT</b> SA</div><p>Find a place. Connect with a host.<br>Make it home, wherever you are.</p></div><div><h4>Explore</h4><p><a href="#properties">Find a place</a><br><a href="#travellers">Holiday stays</a><br><a href="#how-it-works">How it works</a></p></div><div><h4>List with us</h4><p><a href="#hosts">For landlords</a><br><a href="#hosts">For property agents</a><br><a href="#hosts">For hosts</a></p></div></div>
@@ -99,6 +110,32 @@
     const listingStatus = document.getElementById("listingStatus");
     const money = new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR", maximumFractionDigits: 0 });
     document.getElementById("year").textContent = new Date().getFullYear();
+    const hostContactForm = document.getElementById("hostContactForm");
+    hostContactForm.addEventListener("submit", async event => {
+      event.preventDefault();
+      const button = document.getElementById("hostContactSubmit");
+      const status = document.getElementById("hostContactStatus");
+      const formData = new FormData(hostContactForm);
+      const payload = Object.fromEntries(formData.entries());
+      if (!payload.email.trim() && !payload.phone.trim()) {
+        status.textContent = "Please provide an email address or phone number.";
+        return;
+      }
+      button.disabled = true;
+      status.textContent = "Sending your message…";
+      try {
+        const response = await fetch("/api/landlord-contact", {
+          method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.message || "Your message could not be sent.");
+        hostContactForm.reset();
+        status.textContent = result.message;
+      } catch (error) {
+        status.textContent = error.message;
+      } finally { button.disabled = false; }
+    });
 
     function safeText(value) {
       return String(value ?? "").replace(/[&<>"']/g, character => ({
