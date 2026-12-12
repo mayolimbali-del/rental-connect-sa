@@ -189,14 +189,6 @@ async function getActiveAppUser(authUserId) {
 // Require a verified administrator account.
 async function requireAdmin(req, res, next) {
   try {
-    const configuredCode = process.env.ADMIN_ACCESS_CODE || "";
-    const suppliedCode = typeof req.headers["x-admin-access-code"] === "string" ? req.headers["x-admin-access-code"] : "";
-    const suppliedBuffer = Buffer.from(suppliedCode);
-    const configuredBuffer = Buffer.from(configuredCode);
-    if (!configuredCode) return res.status(503).json({ success: false, message: "Administrator access code has not been configured on the preview service." });
-    if (suppliedBuffer.length !== configuredBuffer.length || !crypto.timingSafeEqual(suppliedBuffer, configuredBuffer)) {
-      return res.status(403).json({ success: false, message: "The administrator access code is incorrect." });
-    }
     const result = await pool.query(
       `SELECT id, full_name, email, role, account_status
        FROM public.users
