@@ -40,6 +40,20 @@ let currentFullName = "";
 let requestedAccountRole = "tenant";
 let requestedLandlordType = "individual";
 let pendingPassword = "";
+const LANDLORD_SIGNUP_INTENT_KEY = "rcsa_landlord_signup_intent";
+try {
+  const savedIntent = JSON.parse(sessionStorage.getItem(LANDLORD_SIGNUP_INTENT_KEY) || "null");
+  if (savedIntent && typeof savedIntent === "object") {
+    currentEmail = typeof savedIntent.email === "string" ? savedIntent.email : "";
+    currentFullName = typeof savedIntent.fullName === "string" ? savedIntent.fullName : "";
+    requestedAccountRole = savedIntent.role === "landlord" ? "landlord" : "tenant";
+    requestedLandlordType = ["individual", "agency"].includes(savedIntent.accountType)
+      ? savedIntent.accountType
+      : "individual";
+  }
+} catch (error) {
+  console.warn("Could not restore signup details:", error.message);
+}
 
 const styles = `
 #rc-auth-overlay {
@@ -414,13 +428,31 @@ async function handleVerification(event) {
         throw new Error(accountData.message || "Your account could not be prepared.");
       }
 
+      let finalAccount = accountData.account;
+      if (requestedAccountRole === "landlord" && finalAccount?.role !== "landlord") {
+        const applicationResponse = await fetch("/api/landlord/apply", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ account_type: requestedLandlordType })
+        });
+        const applicationData = await applicationResponse.json();
+        if (!applicationResponse.ok || !applicationData.success) {
+          throw new Error(applicationData.message || "Your landlord application could not be submitted.");
+        }
+        finalAccount = applicationData.account;
+      }
+
       pendingPassword = "";
+      try { sessionStorage.removeItem(LANDLORD_SIGNUP_INTENT_KEY); } catch {}
       await updateAuthNavigation();
-      showMessage(accountData.account?.role === "landlord"
-        ? "Email verified. Your landlord account is ready."
+      showMessage(finalAccount?.role === "landlord"
+        ? "Email verified. Your landlord application is submitted and is pending Admin approval."
         : "Email verified. Your tenant account is ready.");
     } else {
-      showMessage("Email verified. Please sign in.");
+      showMessage("Email verified. Please sign in with this same email and password to finish setting up your account.");
     }
 
     setTimeout(() => { closeAuth(); window.location.reload(); }, 1800);
@@ -609,6 +641,17 @@ async function handleSubmit(event) {
         ? (document.getElementById("rc-landlord-type").value || "individual")
         : "individual";
 
+      try {
+        sessionStorage.setItem(LANDLORD_SIGNUP_INTENT_KEY, JSON.stringify({
+          email: currentEmail,
+          fullName: currentFullName,
+          role: requestedAccountRole,
+          accountType: requestedLandlordType
+        }));
+      } catch (storageError) {
+        console.warn("Could not save signup details for verification:", storageError.message);
+      }
+
       result = await auth.signUp.email({
         name,
         email: currentEmail,
@@ -670,7 +713,46 @@ async function handleSubmit(event) {
               throw new Error(landlordStatus.message || "We could not verify this landlord account.");
             }
             if (!landlordStatus.isLandlord) {
-              throw new Error("This email is not registered as a landlord account. Please use your tenant sign-in on the public marketplace.");
+              showMessage("This email is currently set up as a tenant account. You can submit a landlord application for Admin review.");
+              let applyButton = document.getElementById("rc-submit-landlord-application");
+              if (!applyButton) {
+                applyButton = document.createElement("button");
+                applyButton.id = "rc-submit-landlord-application";
+                applyButton.type = "button";
+                applyButton.textContent = "SUBMIT LANDLORD APPLICATION";
+                applyButton.style.cssText = "width:100%;margin-top:12px;background:#d6ad55;color:#101010;";
+                document.getElementById("rc-auth-box")?.appendChild(applyButton);
+                applyButton.addEventListener("click", async () => {
+                  applyButton.disabled = true;
+                  applyButton.textContent = "SUBMITTING...";
+                  try {
+                    const applicationToken = await getAuthToken();
+                    const applicationResponse = await fetch("/api/landlord/apply", {
+                      method: "POST",
+                      headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${applicationToken}`
+                      },
+                      body: JSON.stringify({ account_type: "individual" })
+                    });
+                    const applicationData = await applicationResponse.json();
+                    if (!applicationResponse.ok || !applicationData.success) {
+                      throw new Error(applicationData.message || "Your application could not be submitted.");
+                    }
+                    showMessage("Your landlord application has been submitted. Admin must approve it before you can use the landlord dashboard.");
+                    applyButton.remove();
+                    button.disabled = false;
+                    button.textContent = "SIGN IN";
+                  } catch (applicationError) {
+                    showMessage(applicationError.message || "Your application could not be submitted.");
+                    applyButton.disabled = false;
+                    applyButton.textContent = "SUBMIT LANDLORD APPLICATION";
+                  }
+                });
+              }
+              button.disabled = false;
+              button.textContent = "SIGN IN";
+              return;
             }
             if (!landlordStatus.approved) {
               showMessage("Your landlord account is signed in, but Admin approval is still pending. You will be able to open the landlord dashboard once approved.");
