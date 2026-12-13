@@ -723,6 +723,16 @@ async function handleSubmit(event) {
                 applyButton.style.cssText = "width:100%;margin-top:12px;background:#d6ad55;color:#101010;";
                 document.getElementById("rc-auth-box")?.appendChild(applyButton);
                 applyButton.addEventListener("click", async () => {
+                  const feedbackId = "rc-landlord-application-feedback";
+                  let feedback = document.getElementById(feedbackId);
+                  if (!feedback) {
+                    feedback = document.createElement("div");
+                    feedback.id = feedbackId;
+                    feedback.setAttribute("role", "alert");
+                    feedback.style.cssText = "display:block!important;visibility:visible!important;color:#fff;background:#263449;border:1px solid #d6ad55;border-radius:6px;padding:12px;margin-top:12px;font-size:14px;line-height:1.5;text-align:center;overflow-wrap:anywhere;";
+                    applyButton.insertAdjacentElement("afterend", feedback);
+                  }
+                  feedback.textContent = "Submitting your landlord application. Please wait...";
                   applyButton.disabled = true;
                   applyButton.textContent = "SUBMITTING...";
                   try {
@@ -735,16 +745,22 @@ async function handleSubmit(event) {
                       },
                       body: JSON.stringify({ account_type: "individual" })
                     });
-                    const applicationData = await applicationResponse.json();
+                    const responseText = await applicationResponse.text();
+                    let applicationData = {};
+                    try { applicationData = responseText ? JSON.parse(responseText) : {}; }
+                    catch { throw new Error(`The server returned an unreadable response (HTTP ${applicationResponse.status}). Please try again.`); }
                     if (!applicationResponse.ok || !applicationData.success) {
-                      throw new Error(applicationData.message || "Your application could not be submitted.");
+                      throw new Error(applicationData.message || `Your application could not be submitted (HTTP ${applicationResponse.status}).`);
                     }
-                    showMessage("Your landlord application has been submitted. Admin must approve it before you can use the landlord dashboard.");
+                    feedback.style.background = "#16432d";
+                    feedback.textContent = "Your landlord application has been submitted. Admin must approve it before you can use the landlord dashboard.";
                     applyButton.remove();
                     button.disabled = false;
                     button.textContent = "SIGN IN";
                   } catch (applicationError) {
-                    showMessage(applicationError.message || "Your application could not be submitted.");
+                    console.error("Landlord application submission failed:", applicationError);
+                    feedback.style.background = "#652b2b";
+                    feedback.textContent = applicationError?.message || "The application could not be submitted. Please try again.";
                     applyButton.disabled = false;
                     applyButton.textContent = "SUBMIT LANDLORD APPLICATION";
                   }
