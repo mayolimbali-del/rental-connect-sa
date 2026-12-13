@@ -551,7 +551,7 @@ async function sendPasswordResetCode() {
   }
 
   try {
-    const result = await auth.emailOtp.requestPasswordReset({ email });
+    const result = await auth.forgetPassword.emailOtp({ email });
 
     if (result?.error) {
       throw new Error(result.error.message || "Could not send reset code.");
