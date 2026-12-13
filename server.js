@@ -628,6 +628,85 @@ app.get("/api/landlord/login-status", requireAuth, async (req, res, next) => {
   }
 });
 
+// Submit a formal landlord application from a verified account.
+// This is an explicit application action; it never grants landlord dashboard access.
+app.post("/api/landlord/apply", requireAuth, async (req, res, next) => {
+  let client;
+  try {
+    if (req.authEmailVerified !== true) {
+      return res.status(403).json({ success: false, message: "Please verify your email before applying as a landlord." });
+    }
+
+    const accountType = ["individual", "agency"].includes(req.body.account_type)
+      ? req.body.account_type
+      : "individual";
+
+    client = await pool.connect();
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [req.authUserId]);
+
+    const accountResult = await client.query(
+      `SELECT id, full_name, email, role, account_status
+       FROM public.users
+       WHERE auth_user_id = $1
+       LIMIT 1
+       FOR UPDATE`,
+      [req.authUserId]
+    );
+
+    if (!accountResult.rowCount || accountResult.rows[0].account_status !== "active") {
+      await client.query("ROLLBACK");
+      return res.status(403).json({ success: false, message: "Your account is not active. Please contact support." });
+    }
+
+    const account = accountResult.rows[0];
+    if (!["tenant", "landlord"].includes(account.role)) {
+      await client.query("ROLLBACK");
+      return res.status(403).json({ success: false, message: "This account cannot submit a landlord application." });
+    }
+
+    let updatedAccount = account;
+    if (account.role === "tenant") {
+      const updateResult = await client.query(
+        `UPDATE public.users
+         SET role = 'landlord', updated_at = NOW()
+         WHERE id = $1 AND role = 'tenant' AND account_status = 'active'
+         RETURNING id, full_name, email, role, account_status`,
+        [account.id]
+      );
+      if (!updateResult.rowCount) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ success: false, message: "Your account changed while the application was being submitted. Please sign in again." });
+      }
+      updatedAccount = updateResult.rows[0];
+    }
+
+    await client.query(
+      `INSERT INTO public.landlord_profiles (user_id, account_type, verification_status)
+       VALUES ($1, $2, 'pending')
+       ON CONFLICT (user_id) DO NOTHING`,
+      [updatedAccount.id, accountType]
+    );
+
+    await client.query("COMMIT");
+    return res.status(201).json({
+      success: true,
+      account: updatedAccount,
+      application_status: "pending",
+      message: "Your landlord application has been submitted and is pending Admin approval."
+    });
+  } catch (error) {
+    if (client) {
+      try { await client.query("ROLLBACK"); } catch (rollbackError) {
+        console.error("Landlord application rollback failed:", rollbackError.message);
+      }
+    }
+    return next(error);
+  } finally {
+    if (client) client.release();
+  }
+});
+
 // Secure landlord account endpoint
 app.get(
   "/api/landlord/me",
