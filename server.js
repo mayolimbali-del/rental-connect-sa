@@ -155,8 +155,24 @@ async function requireAuth(req, res, next) {
 
     req.authUserId = payload.sub;
     req.authEmail = typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
-    req.authEmailVerified = payload.email_verified === true;
     req.authName = typeof payload.name === "string" ? payload.name.trim() : "";
+
+    // Neon Managed Auth JWTs do not include an email-verification claim.
+    // Read the authoritative verification state from the Neon Auth user row.
+    const authUserResult = await pool.query(
+      `SELECT email, "emailVerified"
+       FROM neon_auth.user
+       WHERE id = $1
+       LIMIT 1`,
+      [req.authUserId]
+    );
+    const authUser = authUserResult.rows[0];
+    req.authEmailVerified = Boolean(
+      authUser &&
+      authUser.emailVerified === true &&
+      typeof authUser.email === "string" &&
+      authUser.email.trim().toLowerCase() === req.authEmail
+    );
     next();
 
   } catch (error) {
