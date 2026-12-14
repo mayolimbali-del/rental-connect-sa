@@ -2647,7 +2647,7 @@ await loadDashboardSummary();
     } else {
       selectedSection.innerHTML = `
         <div class="section-heading"><div><h2>${info.heading}</h2><p>${info.description}</p></div><span class="feature-status">FEATURE IN DEVELOPMENT</span></div>
-        <div class="panel empty-state"><div class="empty-icon">${info.icon}</div><h3>${info.heading}</h3><p>This section is part of your RENTAL CONNECT SA landlord management system. Its database functions are being built and tested before they are made available.</p><span class="feature-status">COMING IN A FUTURE UPDATE</span></div>
+        <div class="panel empty-state"><div class="empty-icon">${info.icon}</div><h3>${info.heading}</h3><p>This section is part of your RENTAL CONNECT SA Property Partner management system. Its database functions are being built and tested before they are made available.</p><span class="feature-status">COMING IN A FUTURE UPDATE</span></div>
         <div class="panel"><h3>Planned features</h3><div class="feature-list">${info.features.map(feature => `<div>✓ &nbsp; ${feature}</div>`).join("")}</div></div>
       `;
     }
@@ -2714,7 +2714,7 @@ document.getElementById("mobileOverlay").addEventListener("click", () => {
         const response = await fetch("/api/landlord/me", {headers:{Authorization:`Bearer ${token}`}});
         const result = await response.json();
         if (!response.ok || !result.success || !result.landlord) {
-          throw new Error(result.message || "Your landlord account could not be verified.");
+          throw new Error(result.message || "Your Property Partner account could not be verified.");
         }
 
         updateProfileDetails(result.landlord);
