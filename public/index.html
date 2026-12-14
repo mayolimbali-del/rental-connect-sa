@@ -63,6 +63,7 @@
         <div class="field"><label for="budget">Maximum price (ZAR)</label><input id="budget" type="number" min="1" step="1" inputmode="numeric" placeholder="Any budget"></div>
         <div class="field"><label for="wifiOnly"><input id="wifiOnly" type="checkbox" style="width:auto;margin-right:7px"> Wi-Fi available</label></div>
         <button class="btn btn-dark search-submit" type="submit">Search places</button>
+        <button class="btn btn-light search-submit" id="clearSearch" type="button">Clear filters</button>
       </form>
     </div></section>
     <div class="wrap"><div id="marketplaceNotice" class="marketplace-notice" role="status" aria-live="polite" hidden></div></div>
@@ -184,6 +185,16 @@
       event.preventDefault();
       loadListings();
       document.getElementById("properties").scrollIntoView({ behavior: "smooth" });
+    });
+
+    document.getElementById("clearSearch").addEventListener("click", () => {
+      document.getElementById("location").value = "";
+      document.getElementById("propertyType").value = "";
+      document.getElementById("period").value = "any";
+      document.getElementById("budget").value = "";
+      document.getElementById("wifiOnly").checked = false;
+      loadListings();
+      document.getElementById("listingStatus").textContent = "Showing all available published places.";
     });
 
     loadListings();
