@@ -74,7 +74,7 @@
     <section class="section audience-section" id="travellers"><div class="wrap">
       <div class="section-head"><div><h2>One platform. More ways to connect.</h2><p>Whether you are staying for a month or exploring for a weekend, start here.</p></div></div>
       <div class="audience-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-        <article class="audience-card"><div class="symbol">⌂</div><h3>For tenants</h3><p>Explore rooms, apartments and family homes. Compare options and connect with property owners about your next move.</p></article>
+        <article class="audience-card"><div class="symbol">⌂</div><h3>For tenants</h3><p>Explore rooms, apartments and family homes. Compare options and connect with Property Partners about your next move.</p></article>
         <article class="audience-card"><div class="symbol">☼</div><h3>For travellers</h3><p>Discover guesthouses, holiday accommodation and short stays for local getaways or visits to South Africa.</p></article>
       </div>
     </div></section>
@@ -89,7 +89,7 @@
 
   </main>
   <footer id="account"><div class="wrap">
-    <div class="footer-grid"><div><div class="footer-title">RENTAL <b>CONNECT</b> SA</div><p>Find a place. Connect with a host.<br>Make it home, wherever you are.</p></div><div><h4>Explore</h4><p><a href="/#properties">Find a place</a><br><a href="/#travellers">Holiday stays</a><br><a href="/#how-it-works">How it works</a></p></div><div><h4>Property owners</h4><p><a href="/become-a-landlord">Want to become a Property Partner?</a><br><span style="color:#aebbd0">Send a private message to Admin. No sign-in needed.</span></p></div></div>
+    <div class="footer-grid"><div><div class="footer-title">RENTAL <b>CONNECT</b> SA</div><p>Find a place. Connect with a host.<br>Make it home, wherever you are.</p></div><div><h4>Explore</h4><p><a href="/#properties">Find a place</a><br><a href="/#travellers">Holiday stays</a><br><a href="/#how-it-works">How it works</a></p></div><div><h4>Property Partners</h4><p><a href="/become-a-landlord">Want to become a Property Partner?</a><br><span style="color:#aebbd0">Send a private message to Admin. No sign-in needed.</span></p></div></div>
     <div class="footer-bottom">© <span id="year"></span> RENTAL CONNECT SA. All rights reserved. &nbsp;·&nbsp; Prices displayed in South African Rand (ZAR).</div>
   </div></footer>
   <script>
@@ -136,7 +136,7 @@
           '<div class="property-location">' + safeText(location || "South Africa") + '</div>' +
           (details ? '<div class="property-meta">' + details + '</div>' : '') +
           '<div class="property-price">' + money.format(Number(price)) + ' <small>' + periodLabel + '</small></div>' +
-          '<div class="property-actions"><a class="view-property" href="/property.html?id=' + encodeURIComponent(property.id) + '">View details</a><button class="chat-owner" type="button" data-chat-property-id="' + safeText(property.id) + '">Chat with owner</button></div>' +
+          '<div class="property-actions"><a class="view-property" href="/property.html?id=' + encodeURIComponent(property.id) + '">View details</a><button class="chat-owner" type="button" data-chat-property-id="' + safeText(property.id) + '">Chat with Property Partner</button></div>' +
           '</div></article>';
       }).join("");
     }
