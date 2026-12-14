@@ -92,6 +92,25 @@ function render(property) {
     mainImage.alt = "Property photograph 1";
     mainImage.loading = "eager";
     main.append(mainImage);
+    const viewer = document.createElement("dialog");
+    viewer.className = "photo-viewer";
+    const closeViewer = document.createElement("button");
+    closeViewer.type = "button";
+    closeViewer.className = "photo-viewer-close";
+    closeViewer.textContent = "Close photo";
+    const enlargedImage = document.createElement("img");
+    enlargedImage.alt = "Enlarged property photograph 1";
+    viewer.append(closeViewer, enlargedImage);
+    document.body.append(viewer);
+    main.addEventListener("click", () => {
+      enlargedImage.src = mainImage.src;
+      enlargedImage.alt = mainImage.alt;
+      if (typeof viewer.showModal === "function") viewer.showModal();
+    });
+    closeViewer.addEventListener("click", () => viewer.close());
+    viewer.addEventListener("click", event => {
+      if (event.target === viewer) viewer.close();
+    });
     gallery.append(main);
     if (galleryPhotos.length > 1) {
       const thumbnails = el("div", "gallery-thumbnails");
