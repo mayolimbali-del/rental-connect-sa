@@ -2850,9 +2850,20 @@ app.post("/api/conversations/:id/messages", requireAuth, async (req, res, next) 
     if (!access.rows.length) return res.status(404).json({ success: false, message: "Conversation not found." });
 
     const result = await pool.query(
-      `INSERT INTO public.messages (conversation_id, sender_id, body)
-       VALUES ($1, $2, $3)
-       RETURNING id, sender_id, body, created_at, read_at`,
+      `WITH new_message AS (
+         INSERT INTO public.messages (conversation_id, sender_id, body)
+         VALUES ($1, $2, $3)
+         RETURNING id, sender_id, body, created_at, read_at
+       ),
+       touched_conversation AS (
+         UPDATE public.conversations
+         SET updated_at = NOW()
+         WHERE id = $1
+         RETURNING id
+       )
+       SELECT new_message.*
+       FROM new_message
+       CROSS JOIN touched_conversation`,
       [req.params.id, user.id, body]
     );
     return res.status(201).json({ success: true, message: result.rows[0] });
