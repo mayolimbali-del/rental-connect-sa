@@ -439,6 +439,14 @@
     Self-catering facilities
   </label>
 </div>
+<div class="form-field full-width">
+  <label for="propertyWifi">Wi-Fi at this property</label>
+  <label style="display:flex;align-items:center;gap:10px;font-weight:normal;">
+    <input id="propertyWifi" type="checkbox" style="width:auto;">
+    Wi-Fi is available for tenants
+  </label>
+  <span class="field-help">Only select this if tenants can use Wi-Fi at the property.</span>
+</div>
               <div class="form-field"><label for="propertyBedrooms">Bedrooms</label><input id="propertyBedrooms" type="number" min="0" step="1" value="0"></div>
               <div class="form-field"><label for="propertyBathrooms">Bathrooms</label><input id="propertyBathrooms" type="number" min="0" step="1" value="0"></div>
              
@@ -2353,6 +2361,7 @@ if (selectedPriceInput) {
   document.getElementById("propertyParkingType").value = property.parking_type || "";
   document.getElementById("propertyParkingDescription").value =
     property.parking_description || "";
+      document.getElementById("propertyWifi").checked = property.wifi_available === true;
       const selectedMeals = Array.isArray(property.meal_options)
   ? property.meal_options
   : [];
@@ -2452,6 +2461,7 @@ if (propertyForm) {
       nightly_rate: document.getElementById("propertyNightlyPrice").value,
 weekly_rate: document.getElementById("propertyWeeklyPrice").value,
       deposit: document.getElementById("propertyDeposit").value || 0,
+      wifi_available: document.getElementById("propertyWifi").checked,
       meal_options: [
   ...(document.getElementById("mealBreakfast").checked ? ["Breakfast"] : []),
   ...(document.getElementById("mealLunch").checked ? ["Lunch"] : []),
