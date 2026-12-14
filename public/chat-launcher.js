@@ -5,11 +5,17 @@ const auth = authUrl ? createAuthClient(authUrl) : null;
 const listingGrid = document.getElementById("listingGrid");
 const notice = document.getElementById("marketplaceNotice");
 
-function showNotice(message) {
-  if (!notice) return;
-  notice.textContent = message;
-  notice.hidden = false;
-  notice.scrollIntoView({ behavior: "smooth", block: "nearest" });
+function showNotice(button, message) {
+  let inlineNotice = button.parentElement.querySelector(".chat-inline-notice");
+  if (!inlineNotice) {
+    inlineNotice = document.createElement("p");
+    inlineNotice.className = "chat-inline-notice";
+    inlineNotice.setAttribute("role", "status");
+    inlineNotice.setAttribute("aria-live", "polite");
+    inlineNotice.style.cssText = "grid-column:1/-1;margin:8px 0 0;padding:10px 12px;border-radius:8px;background:#fff7e5;color:#765b22;font-size:12px;line-height:1.5";
+    button.insertAdjacentElement("afterend", inlineNotice);
+  }
+  inlineNotice.textContent = message;
 }
 
 async function tokenForMessaging() {
@@ -51,7 +57,7 @@ listingGrid?.addEventListener("click", async event => {
   } catch (error) {
     button.disabled = false;
     button.textContent = originalText;
-    showNotice(error.message || "We could not open this conversation. Please try again.");
+    showNotice(button, error.message || "We could not open this conversation. Please try again.");
     if (/sign in|authentication/i.test(error.message)) {
       document.getElementById("chatAuthTrigger")?.click();
     }
