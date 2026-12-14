@@ -136,6 +136,7 @@
           property.bedrooms ? safeText(property.bedrooms) + " bedrooms" : "",
           property.bathrooms ? safeText(property.bathrooms) + " bathrooms" : "",
           property.parking_spaces ? safeText(property.parking_spaces) + " parking spaces" : "",
+          property.parking_type ? safeText(property.parking_type) + " parking" : "",
           actualPeriod !== "monthly" && property.max_guests ? safeText(property.max_guests) + " guests" : "",
           actualPeriod === "nightly" && Array.isArray(property.meal_options) && property.meal_options.length
             ? "Meals: " + property.meal_options.map(safeText).join(", ")
