@@ -582,6 +582,7 @@ deposit,
       postal_code: postalCode || null,
       latitude,
       longitude,
+      wifi_available: body.wifi_available === true,
       status
     }
   };
@@ -1705,12 +1706,13 @@ app.post(
           meal_options,
           max_guests,
           latitude,
-          longitude
+          longitude,
+          wifi_available
         )
         VALUES (
           $1, $2, $3, $4, $5, $6, $7, $8, $9,
           $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-          $21, $22
+          $21, $22, $23
         )
         RETURNING *`,
         [
@@ -1735,7 +1737,8 @@ app.post(
           property.meal_options,
           property.max_guests,
           property.latitude,
-          property.longitude
+          property.longitude,
+          property.wifi_available
         ]
       );
 
@@ -1802,9 +1805,10 @@ app.put(
 max_guests = $19,
            latitude = $20,
            longitude = $21,
+           wifi_available = $22,
            updated_at = NOW()
-         WHERE id = $22
-  AND landlord_id = $23
+         WHERE id = $23
+  AND landlord_id = $24
          RETURNING *`,
         [
           property.title,
@@ -1828,6 +1832,7 @@ max_guests = $19,
 property.max_guests,
 property.latitude,
 property.longitude,
+property.wifi_available,
 req.params.id,
 req.landlord.user_id
         ]
@@ -2024,6 +2029,7 @@ app.get("/api/properties/:id", async (req, res, next) => {
               p.bedrooms, p.bathrooms, p.parking_spaces,
               p.suburb, p.city, p.province, p.max_guests,
               p.meal_options,
+               p.wifi_available,
               ROUND(p.latitude::numeric, 3) AS latitude,
               ROUND(p.longitude::numeric, 3) AS longitude,
               p.created_at
@@ -2809,6 +2815,10 @@ ALTER TABLE public.landlord_contact_messages
 ALTER TABLE public.landlord_contact_messages
   ADD CONSTRAINT landlord_contact_messages_status_check
   CHECK (status IN ('new', 'contacted', 'invited_to_apply', 'not_proceeding', 'handled'));`).catch(error => console.error("Landlord contact inbox schema check failed:", error.message));
+
+// Ensure the property Wi-Fi feature column exists on existing installations.
+pool.query(`ALTER TABLE public.properties
+  ADD COLUMN IF NOT EXISTS wifi_available BOOLEAN NOT NULL DEFAULT FALSE;`).catch(error => console.error("Property Wi-Fi schema check failed:", error.message));
 
 // Ensure the private administrator audit log exists.
 pool.query(`CREATE TABLE IF NOT EXISTS public.admin_audit_log (
