@@ -489,7 +489,11 @@
                 <div id="propertyGpsStatus" role="status" aria-live="polite" class="field-help">GPS coordinates have not been captured.</div>
                 <div class="form-field"><label for="propertyLatitude">Latitude</label><input id="propertyLatitude" type="number" min="-90" max="90" step="any" inputmode="decimal" placeholder="-33.9249"></div>
                 <div class="form-field"><label for="propertyLongitude">Longitude</label><input id="propertyLongitude" type="number" min="-180" max="180" step="any" inputmode="decimal" placeholder="18.4241"></div>
-                <p class="field-help">For privacy, the public map pin is rounded to an approximate location rather than exposing your exact GPS coordinates.</p>
+                <p class="field-help">The public map normally shows an approximate location. Turn this on only if you want every visitor to see the exact GPS pin and get directions directly to the property.</p>
+                <label style="display:flex;align-items:flex-start;gap:10px;margin-top:12px;">
+                  <input id="propertyPublicLocation" type="checkbox" style="width:auto;margin-top:3px;">
+                  <span><strong>Share exact GPS location publicly</strong><br><small>Anyone viewing this published listing can open directions to the exact pin. Leave unchecked to protect the property's precise location.</small></span>
+                </label>
               </div>
               <div class="form-field"><label for="propertySuburb">Suburb</label><input id="propertySuburb" maxlength="120" placeholder="e.g. Summerstrand"></div>
               <div class="form-field"><label for="propertyCity">City or town *</label><input id="propertyCity" maxlength="120" placeholder="e.g. Gqeberha" required></div>
@@ -2391,6 +2395,7 @@ document.getElementById("mealSelfCatering").checked =
   document.getElementById("propertyPostalCode").value = property.postal_code || "";
   propertyLatitudeInput.value = property.latitude ?? "";
   propertyLongitudeInput.value = property.longitude ?? "";
+  document.getElementById("propertyPublicLocation").checked = property.public_location_enabled === true;
   if (propertyGpsStatus) propertyGpsStatus.textContent = property.latitude != null && property.longitude != null
     ? "Saved GPS coordinates are loaded."
     : "GPS coordinates have not been captured.";
@@ -2487,6 +2492,7 @@ weekly_rate: document.getElementById("propertyWeeklyPrice").value,
       postal_code: document.getElementById("propertyPostalCode").value.trim(),
       latitude: propertyLatitudeInput.value.trim() || null,
       longitude: propertyLongitudeInput.value.trim() || null,
+      public_location_enabled: document.getElementById("propertyPublicLocation").checked,
       status: document.getElementById("propertyStatus").value
     };
 
