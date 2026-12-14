@@ -1947,6 +1947,18 @@ app.get("/api/properties", async (req, res, next) => {
 
     const wifiOnly = req.query.wifiOnly === "true";
 
+    const rawMinGuests = req.query.minGuests;
+    const minGuests = rawMinGuests === undefined || rawMinGuests === ""
+      ? null
+      : Number(rawMinGuests);
+
+    if (minGuests !== null && (!Number.isInteger(minGuests) || minGuests < 1 || minGuests > 100)) {
+      return res.status(400).json({
+        success: false,
+        message: "Choose a guest number between 1 and 100."
+      });
+    }
+
     const rawMaxPrice = req.query.maxPrice;
     const maxPrice = rawMaxPrice === undefined || rawMaxPrice === ""
       ? null
@@ -1989,6 +2001,7 @@ app.get("/api/properties", async (req, res, next) => {
          )
          AND ($2::text = '' OR p.property_type = $2)
          AND (NOT $5::boolean OR p.wifi_available = TRUE)
+         AND ($6::integer IS NULL OR p.max_guests >= $6)
          AND (
            CASE $3::text
              WHEN 'monthly' THEN p.monthly_rent
@@ -2008,7 +2021,7 @@ app.get("/api/properties", async (req, res, next) => {
          )
        ORDER BY p.created_at DESC
        LIMIT 24`,
-      [location, propertyType, period, maxPrice, wifiOnly]
+      [location, propertyType, period, maxPrice, wifiOnly, minGuests]
     );
 
     const propertyIds = result.rows.map(property => property.id);
