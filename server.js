@@ -1935,7 +1935,7 @@ app.get("/api/properties", async (req, res, next) => {
       : "";
     const period = typeof req.query.period === "string"
       ? req.query.period.trim().toLowerCase()
-      : "monthly";
+      : "any";
     const allowedPeriods = ["any", "monthly", "weekly", "nightly"];
 
     if (!allowedPeriods.includes(period)) {
