@@ -84,7 +84,12 @@ function render(property) {
   const location = [property.suburb, property.city, property.province].filter(Boolean).join(", ");
   const photos = Array.isArray(property.photos) ? property.photos.filter(Boolean) : [];
   const gallery = el("section", "gallery");
-  for (let i = 0; i < 3; i++) addPhoto(gallery, photos[i] || (i === 0 ? property.photo_url : null), i);
+  const galleryPhotos = photos.length ? photos : (property.photo_url ? [property.photo_url] : []);
+  if (galleryPhotos.length) {
+    galleryPhotos.forEach((url, index) => addPhoto(gallery, url, index));
+  } else {
+    addPhoto(gallery, null, 0);
+  }
   const crumb = el("div", "crumb");
   const back = el("a", "", "All properties");
   back.href = "/#properties";
