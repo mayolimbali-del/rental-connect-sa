@@ -217,16 +217,16 @@ function renderAuth(mode = "signin") {
               <label for="rc-auth-role" style="display:block;text-align:left;color:#f8fafc;margin-top:8px;">I want to join as</label>
               <select id="rc-auth-role" required>
                 <option value="tenant">Tenant / Guest — find accommodation</option>
-                <option value="landlord">Apply as Landlord / Property Host</option>
+                <option value="landlord">Apply as Property Partner</option>
               </select>
               <p id="rc-auth-role-help">You can contact property owners and manage your rental enquiries.</p>
               <div id="rc-landlord-type-wrap" hidden>
-                <label for="rc-landlord-type" style="display:block;text-align:left;color:#f8fafc;margin-top:8px;">Landlord account type</label>
+                <label for="rc-landlord-type" style="display:block;text-align:left;color:#f8fafc;margin-top:8px;">Property Partner account type</label>
                 <select id="rc-landlord-type">
                   <option value="individual">Individual owner</option>
                   <option value="agency">Property agency</option>
                 </select>
-                <p id="rc-landlord-verification-help">Your application will be reviewed by the RENTAL CONNECT SA administrator before landlord access is activated.</p>
+                <p id="rc-landlord-verification-help">Your application will be reviewed by the RENTAL CONNECT SA administrator before Property Partner access is activated.</p>
               </div>
             `
             : ""
@@ -440,7 +440,7 @@ async function handleVerification(event) {
         });
         const applicationData = await applicationResponse.json();
         if (!applicationResponse.ok || !applicationData.success) {
-          throw new Error(applicationData.message || "Your landlord application could not be submitted.");
+          throw new Error(applicationData.message || "Your Property Partner application could not be submitted.");
         }
         finalAccount = applicationData.account;
       }
@@ -449,7 +449,7 @@ async function handleVerification(event) {
       try { sessionStorage.removeItem(LANDLORD_SIGNUP_INTENT_KEY); } catch {}
       await updateAuthNavigation();
       showMessage(finalAccount?.role === "landlord"
-        ? "Email verified. Your landlord application is submitted and is pending Admin approval."
+        ? "Email verified. Your Property Partner application is submitted and is pending Admin approval."
         : "Email verified. Your tenant account is ready.");
     } else {
       showMessage("Email verified. Please sign in with this same email and password to finish setting up your account.");
@@ -713,13 +713,13 @@ async function handleSubmit(event) {
               throw new Error(landlordStatus.message || "We could not verify this landlord account.");
             }
             if (!landlordStatus.isLandlord) {
-              showMessage("This email is currently set up as a tenant account. You can submit a landlord application for Admin review.");
+              showMessage("This email is currently set up as a tenant account. You can submit a Property Partner application for Admin review.");
               let applyButton = document.getElementById("rc-submit-landlord-application");
               if (!applyButton) {
                 applyButton = document.createElement("button");
                 applyButton.id = "rc-submit-landlord-application";
                 applyButton.type = "button";
-                applyButton.textContent = "SUBMIT LANDLORD APPLICATION";
+                applyButton.textContent = "SUBMIT PROPERTY PARTNER APPLICATION";
                 applyButton.style.cssText = "width:100%;margin-top:12px;background:#d6ad55;color:#101010;";
                 document.getElementById("rc-auth-box")?.appendChild(applyButton);
                 applyButton.addEventListener("click", async () => {
@@ -732,7 +732,7 @@ async function handleSubmit(event) {
                     feedback.style.cssText = "display:block!important;visibility:visible!important;color:#fff;background:#263449;border:1px solid #d6ad55;border-radius:6px;padding:12px;margin-top:12px;font-size:14px;line-height:1.5;text-align:center;overflow-wrap:anywhere;";
                     applyButton.insertAdjacentElement("afterend", feedback);
                   }
-                  feedback.textContent = "Submitting your landlord application. Please wait...";
+                  feedback.textContent = "Submitting your Property Partner application. Please wait...";
                   applyButton.disabled = true;
                   applyButton.textContent = "SUBMITTING...";
                   try {
@@ -753,7 +753,7 @@ async function handleSubmit(event) {
                       throw new Error(applicationData.message || `Your application could not be submitted (HTTP ${applicationResponse.status}).`);
                     }
                     feedback.style.background = "#16432d";
-                    feedback.textContent = "Your landlord application has been submitted. Admin must approve it before you can use the landlord dashboard.";
+                    feedback.textContent = "Your Property Partner application has been submitted. Admin must approve it before you can use the Property Partner dashboard.";
                     applyButton.remove();
                     button.disabled = false;
                     button.textContent = "SIGN IN";
@@ -762,7 +762,7 @@ async function handleSubmit(event) {
                     feedback.style.background = "#652b2b";
                     feedback.textContent = applicationError?.message || "The application could not be submitted. Please try again.";
                     applyButton.disabled = false;
-                    applyButton.textContent = "SUBMIT LANDLORD APPLICATION";
+                    applyButton.textContent = "SUBMIT PROPERTY PARTNER APPLICATION";
                   }
                 });
               }
@@ -771,16 +771,16 @@ async function handleSubmit(event) {
               return;
             }
             if (!landlordStatus.approved) {
-              showMessage("Your landlord account is signed in, but Admin approval is still pending. You will be able to open the landlord dashboard once approved.");
+              showMessage("Your landlord account is signed in, but Admin approval is still pending. You will be able to open the Property Partner dashboard once approved.");
               button.disabled = false;
               button.textContent = "SIGN IN";
               return;
             }
-            showMessage("Welcome back! Opening your landlord dashboard...");
+            showMessage("Welcome back! Opening your Property Partner dashboard...");
             setTimeout(() => { window.location.href = "/landlord/dashboard"; }, 900);
           } else {
             showMessage(role === "landlord"
-              ? "Welcome back! Your landlord dashboard is ready."
+              ? "Welcome back! Your Property Partner dashboard is ready."
               : "Welcome! Your account is ready. You can now contact property owners.");
             setTimeout(closeAuth, 1600);
           }
@@ -866,7 +866,7 @@ async function updateAuthNavigation() {
       if (messagesNav) messagesNav.hidden = false;
       if (dashboardNav) {
         dashboardNav.hidden = false;
-        dashboardNav.textContent = accountRole === "admin" ? "Admin dashboard" : accountRole === "landlord" ? "Landlord dashboard" : "Tenant dashboard";
+        dashboardNav.textContent = accountRole === "admin" ? "Admin dashboard" : accountRole === "landlord" ? "Property Partner dashboard" : "Tenant dashboard";
         dashboardNav.href = accountRole === "admin" ? "/admin" : accountRole === "landlord" ? "/landlord/dashboard" : "/tenant/dashboard";
       }
 
@@ -876,7 +876,7 @@ async function updateAuthNavigation() {
       }
 
       if (landlordJoinBtn) {
-        landlordJoinBtn.textContent = accountRole === "admin" ? "Open Admin Dashboard" : accountRole === "landlord" ? "Go to Landlord Dashboard" : "Apply to list a property";
+        landlordJoinBtn.textContent = accountRole === "admin" ? "Open Admin Dashboard" : accountRole === "landlord" ? "Go to Landlord Dashboard" : "Apply to become a Property Partner";
         landlordJoinBtn.href = accountRole === "admin" ? "/admin" : accountRole === "landlord" ? "/landlord/dashboard" : "/landlord";
       }
     } else {
@@ -893,7 +893,7 @@ async function updateAuthNavigation() {
       }
 
       if (landlordJoinBtn) {
-        landlordJoinBtn.textContent = "Join as a Host";
+        landlordJoinBtn.textContent = "Join as a Property Partner";
         landlordJoinBtn.href = "/landlord";
       }
     }
