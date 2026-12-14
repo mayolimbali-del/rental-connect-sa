@@ -19,9 +19,20 @@ listingGrid?.addEventListener("click", event => {
   if (!button) return;
   const propertyId = button.dataset.chatPropertyId;
   if (!propertyId) return;
+  button.dataset.chatOpening = "true";
   button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  button.dataset.chatOriginalLabel ||= button.textContent.trim() || "CHAT WITH PROPERTY PARTNER";
   button.textContent = "Opening private chat…";
-  window.location.href = "/guest-chat.html?property=" + encodeURIComponent(propertyId);
+  window.location.assign("/guest-chat.html?property=" + encodeURIComponent(propertyId));
+  window.setTimeout(() => {
+    if (!button.isConnected || window.location.pathname.includes("guest-chat")) return;
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+    button.dataset.chatOpening = "false";
+    button.textContent = button.dataset.chatOriginalLabel;
+    showNotice(button, "The chat page did not open. Please try again.");
+  }, 8000);
 });
 
 
@@ -31,4 +42,14 @@ window.addEventListener("rentalconnect:authenticated", () => {
   pendingChat = null;
   // Retry the selected listing after tenant sign-in completes.
   nextChat.button.click();
+});
+
+
+window.addEventListener("pageshow", () => {
+  document.querySelectorAll("[data-chat-property-id][data-chat-opening]").forEach(button => {
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+    button.dataset.chatOpening = "false";
+    button.textContent = button.dataset.chatOriginalLabel || "CHAT WITH PROPERTY PARTNER";
+  });
 });
