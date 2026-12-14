@@ -285,7 +285,7 @@ async function requireLandlord(req, res, next) {
     if (result.rows.length === 0) {
       return res.status(403).json({
         success: false,
-        message: "Your landlord application is awaiting administrator approval, or your landlord access is not active."
+        message: "Your Property Partner application is awaiting administrator approval, or your Property Partner access is not active."
       });
     }
 
@@ -657,7 +657,7 @@ app.post("/api/landlord/apply", requireAuth, async (req, res, next) => {
   let client;
   try {
     if (req.authEmailVerified !== true) {
-      return res.status(403).json({ success: false, message: "Please verify your email before applying as a landlord." });
+      return res.status(403).json({ success: false, message: "Please verify your email before applying as a Property Partner." });
     }
 
     const accountType = ["individual", "agency"].includes(req.body.account_type)
@@ -685,7 +685,7 @@ app.post("/api/landlord/apply", requireAuth, async (req, res, next) => {
     const account = accountResult.rows[0];
     if (!["tenant", "landlord"].includes(account.role)) {
       await client.query("ROLLBACK");
-      return res.status(403).json({ success: false, message: "This account cannot submit a landlord application." });
+      return res.status(403).json({ success: false, message: "This account cannot submit a Property Partner application." });
     }
 
     let updatedAccount = account;
@@ -716,7 +716,7 @@ app.post("/api/landlord/apply", requireAuth, async (req, res, next) => {
       success: true,
       account: updatedAccount,
       application_status: "pending",
-      message: "Your landlord application has been submitted and is pending Admin approval."
+      message: "Your Property Partner application has been submitted and is pending Admin approval."
     });
   } catch (error) {
     if (client) {
