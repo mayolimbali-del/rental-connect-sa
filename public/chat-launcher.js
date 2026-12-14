@@ -31,7 +31,6 @@ listingGrid?.addEventListener("click", event => {
     button.removeAttribute("aria-busy");
     button.dataset.chatOpening = "false";
     button.textContent = button.dataset.chatOriginalLabel;
-    showNotice(button, "The chat page did not open. Please try again.");
   }, 8000);
 });
 
