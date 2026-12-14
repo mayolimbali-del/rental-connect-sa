@@ -469,6 +469,15 @@
 </div>
 
               <div class="form-field full-width"><label for="propertyAddress">Street address *</label><input id="propertyAddress" maxlength="2000" placeholder="Enter the street address" required></div>
+              <div class="form-field full-width" style="border:1px solid #d6ad55;border-radius:10px;padding:14px;">
+                <strong>PROPERTY GPS LOCATION</strong>
+                <p class="field-help">Capture the property's position while you are there, or enter its coordinates. Tenants will see an approximate map pin to help them find the area.</p>
+                <button class="secondary-button" id="capturePropertyGps" type="button">◎ USE THIS PHONE'S GPS</button>
+                <div id="propertyGpsStatus" role="status" aria-live="polite" class="field-help">GPS coordinates have not been captured.</div>
+                <div class="form-field"><label for="propertyLatitude">Latitude</label><input id="propertyLatitude" type="number" min="-90" max="90" step="any" inputmode="decimal" placeholder="-33.9249"></div>
+                <div class="form-field"><label for="propertyLongitude">Longitude</label><input id="propertyLongitude" type="number" min="-180" max="180" step="any" inputmode="decimal" placeholder="18.4241"></div>
+                <p class="field-help">For privacy, the public map pin is rounded to an approximate location rather than exposing your exact GPS coordinates.</p>
+              </div>
               <div class="form-field"><label for="propertySuburb">Suburb</label><input id="propertySuburb" maxlength="120" placeholder="e.g. Summerstrand"></div>
               <div class="form-field"><label for="propertyCity">City or town *</label><input id="propertyCity" maxlength="120" placeholder="e.g. Gqeberha" required></div>
               <div class="form-field"><label for="propertyProvince">Province *</label><select id="propertyProvince" required><option value="">Select province</option><option>Eastern Cape</option><option>Western Cape</option><option>Gauteng</option><option>KwaZulu-Natal</option><option>Free State</option><option>Limpopo</option><option>Mpumalanga</option><option>North West</option><option>Northern Cape</option></select></div>
@@ -612,6 +621,33 @@
     const propertiesList = document.getElementById("propertiesList");
     const propertyMessage = document.getElementById("propertyMessage");
     const propertyFormStatus = document.getElementById("propertyFormStatus");
+    const propertyLatitudeInput = document.getElementById("propertyLatitude");
+    const propertyLongitudeInput = document.getElementById("propertyLongitude");
+    const propertyGpsStatus = document.getElementById("propertyGpsStatus");
+
+    document.getElementById("capturePropertyGps")?.addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        if (propertyGpsStatus) propertyGpsStatus.textContent = "GPS is not supported by this browser. You can enter coordinates manually.";
+        return;
+      }
+      const button = document.getElementById("capturePropertyGps");
+      button.disabled = true;
+      if (propertyGpsStatus) propertyGpsStatus.textContent = "Requesting location permission…";
+      navigator.geolocation.getCurrentPosition(position => {
+        propertyLatitudeInput.value = position.coords.latitude.toFixed(7);
+        propertyLongitudeInput.value = position.coords.longitude.toFixed(7);
+        if (propertyGpsStatus) propertyGpsStatus.textContent = "GPS location captured. Save the property to store these coordinates.";
+        button.disabled = false;
+      }, error => {
+        const messages = {
+          1: "Location permission was denied. Allow location access in your phone or browser settings, then try again.",
+          2: "Your phone could not determine its location. Try again outdoors or enter coordinates manually.",
+          3: "GPS request timed out. Please try again."
+        };
+        if (propertyGpsStatus) propertyGpsStatus.textContent = messages[error.code] || "GPS could not be captured. Please try again.";
+        button.disabled = false;
+      }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    });
     // ACCOMMODATION PRICING: allow only one pricing method
 const monthlyPriceInput = document.getElementById("propertyPrice");
 const weeklyPriceInput = document.getElementById("propertyWeeklyPrice");
@@ -2248,6 +2284,7 @@ function resetPropertyForm() {
   if (!propertyForm) return;
 
   propertyForm.reset();
+  if (propertyGpsStatus) propertyGpsStatus.textContent = "GPS coordinates have not been captured.";
 updatePricingSelection(null);
   propertyPhotos = [];
   parkingPhotos = [];
@@ -2337,6 +2374,11 @@ document.getElementById("mealSelfCatering").checked =
   document.getElementById("propertyCity").value = property.city || "";
   document.getElementById("propertyProvince").value = property.province || "";
   document.getElementById("propertyPostalCode").value = property.postal_code || "";
+  propertyLatitudeInput.value = property.latitude ?? "";
+  propertyLongitudeInput.value = property.longitude ?? "";
+  if (propertyGpsStatus) propertyGpsStatus.textContent = property.latitude != null && property.longitude != null
+    ? "Saved GPS coordinates are loaded."
+    : "GPS coordinates have not been captured.";
 
   const status = String(
     property.listing_status ?? property.status ?? "pending"
@@ -2426,6 +2468,8 @@ weekly_rate: document.getElementById("propertyWeeklyPrice").value,
       city: document.getElementById("propertyCity").value.trim(),
       province: document.getElementById("propertyProvince").value,
       postal_code: document.getElementById("propertyPostalCode").value.trim(),
+      latitude: propertyLatitudeInput.value.trim() || null,
+      longitude: propertyLongitudeInput.value.trim() || null,
       status: document.getElementById("propertyStatus").value
     };
 
@@ -2502,6 +2546,31 @@ await loadDashboardSummary();
       notifications:{title:"NOTIFICATIONS",icon:"♧",heading:"Your Notifications",description:"Stay informed about activity involving your properties.",features:["New tenant enquiries","Viewing requests","Rental applications","Payment reminders","Maintenance updates"]}
     };
 
+    async function loadGpsLocations() {
+      const panel = document.getElementById("gpsLocationsPanel");
+      if (!panel) return;
+      panel.textContent = "Loading your property locations…";
+      try {
+        const result = await propertyAPI("/api/landlord/properties");
+        landlordProperties = Array.isArray(result.properties) ? result.properties : [];
+        if (!landlordProperties.length) {
+          panel.innerHTML = '<div class="empty-state"><h3>No properties yet</h3><p>Add a property first, then capture its GPS location in the property form.</p><button class="gold-button" id="gpsAddProperty" type="button">ADD A PROPERTY</button></div>';
+          document.getElementById("gpsAddProperty")?.addEventListener("click", () => { resetPropertyForm(); showPage("add-property"); });
+          return;
+        }
+        panel.innerHTML = landlordProperties.map(property => {
+          const lat = Number(property.latitude), lon = Number(property.longitude);
+          const hasPin = property.latitude !== null && property.latitude !== undefined && property.longitude !== null && property.longitude !== undefined && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+          const destination = hasPin ? lat.toFixed(3) + "," + lon.toFixed(3) : [property.suburb, property.city, property.province].filter(Boolean).join(", ");
+          const directions = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(destination);
+          return '<article class="property-card"><h3>' + escapeHTML(property.title || "Property") + '</h3><p>' + escapeHTML([property.suburb, property.city, property.province].filter(Boolean).join(", ")) + '</p><p>' + (hasPin ? "GPS pin saved (approximate public pin)." : "No GPS pin saved yet. Directions will use the town or suburb.") + '</p><div class="property-card-actions"><button type="button" data-gps-edit="' + escapeHTML(property.id) + '">EDIT / CAPTURE GPS</button>' + (hasPin ? '<a href="' + directions + '" target="_blank" rel="noopener noreferrer">OPEN DIRECTIONS</a>' : '') + '</div></article>';
+        }).join("");
+        panel.querySelectorAll("[data-gps-edit]").forEach(button => button.addEventListener("click", () => editProperty(button.dataset.gpsEdit)));
+      } catch (error) {
+        panel.innerHTML = '<div class="empty-state"><h3>Could not load GPS locations</h3><p>' + escapeHTML(error.message) + '</p></div>';
+      }
+    }
+
     function showPage(page) {
   const selectedSection = document.getElementById("page-" + page);
   if (!selectedSection) return;
@@ -2552,6 +2621,12 @@ await loadDashboardSummary();
       `;
       loadLandlordEnquiries();
       document.getElementById("refreshLandlordEnquiries")?.addEventListener("click", loadLandlordEnquiries);
+    } else if (page === "gps") {
+      selectedSection.innerHTML = `
+        <div class="section-heading"><div><h2>Property GPS Locations</h2><p>Review saved property pins and open directions. Capture a property's GPS from the Add/Edit Property form while standing at the property.</p></div><button class="secondary-button" id="refreshGpsLocations" type="button">REFRESH</button></div>
+        <div class="panel" id="gpsLocationsPanel" aria-live="polite"><p>Loading your property locations…</p></div>`;
+      document.getElementById("refreshGpsLocations")?.addEventListener("click", loadGpsLocations);
+      loadGpsLocations();
     } else {
       selectedSection.innerHTML = `
         <div class="section-heading"><div><h2>${info.heading}</h2><p>${info.description}</p></div><span class="feature-status">FEATURE IN DEVELOPMENT</span></div>
