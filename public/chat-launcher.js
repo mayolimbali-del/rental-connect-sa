@@ -20,11 +20,28 @@ function showNotice(button, message) {
 
 async function tokenForMessaging() {
   if (!auth) throw new Error("Sign-in is not available right now.");
-  const result = await auth.token();
-  if (result?.error) throw new Error("Please sign in again.");
-  const token = result?.data?.session?.token || result?.data?.token ||
-    result?.token || result?.data?.accessToken || result?.accessToken;
-  if (!token) throw new Error("Please sign in to contact the property owner.");
+
+  let result;
+  try {
+    result = await auth.token();
+  } catch (error) {
+    // An expired or missing Neon Auth session must open the sign-in flow,
+    // rather than leaving the raw provider "Unauthorized" message on the listing.
+    if (/unauthorized|\b401\b|session/i.test(error?.message || "")) {
+      throw new Error("Please sign in to contact the Property Partner.");
+    }
+    throw error;
+  }
+
+  if (result?.error) {
+    throw new Error("Please sign in to contact the Property Partner.");
+  }
+
+  const token = result?.data?.token || result?.data?.session?.access_token ||
+    result?.data?.session?.token || result?.token ||
+    result?.data?.accessToken || result?.accessToken;
+
+  if (!token) throw new Error("Please sign in to contact the Property Partner.");
   return token;
 }
 
@@ -58,7 +75,7 @@ listingGrid?.addEventListener("click", async event => {
     button.disabled = false;
     button.textContent = originalText;
     showNotice(button, error.message || "We could not open this conversation. Please try again.");
-    if (/sign in|authentication/i.test(error.message)) {
+    if (/sign in|authentication|unauthorized|\\b401\\b/i.test(error.message)) {
       document.getElementById("chatAuthTrigger")?.click();
     }
   }
