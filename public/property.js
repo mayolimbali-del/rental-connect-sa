@@ -108,30 +108,33 @@ function render(property) {
   if (amenities.childElementCount) summary.append(amenities);
   left.append(gallery, summary);
 
-  if (property.latitude !== null && property.latitude !== undefined && property.longitude !== null && property.longitude !== undefined) {
-    const lat = Number(property.latitude);
-    const lon = Number(property.longitude);
-    if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
-      const mapPanel = el("section", "content-card");
-      mapPanel.append(el("h2", "", "Find this property"));
-      mapPanel.append(el("p", "trust", property.public_location_enabled === true
-        ? "The Property Partner has chosen to share this property's exact GPS location. Open directions for turn-by-turn navigation."
-        : "This map shows an approximate location to help protect the property's exact address. Exact directions are not publicly shared."));
-      const map = document.createElement("iframe");
-      const pad = 0.012;
-      const bbox = [lon-pad, lat-pad, lon+pad, lat+pad].join("%2C");
-      map.src = "https://www.openstreetmap.org/export/embed.html?bbox=" + bbox + "&layer=mapnik&marker=" + encodeURIComponent(lat + "," + lon);
-      map.title = "Approximate property location map";
-      map.loading = "lazy";
-      map.referrerPolicy = "no-referrer-when-downgrade";
-      map.style.cssText = "width:100%;height:300px;border:0;border-radius:12px";
-      const directions = el("a", "chat", property.public_location_enabled === true ? "GET TURN-BY-TURN DIRECTIONS" : "OPEN APPROXIMATE AREA IN MAPS");
-      directions.href = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(lat + "," + lon);
-      directions.target = "_blank";
-      directions.rel = "noopener noreferrer";
-      mapPanel.append(map, directions);
-      left.append(mapPanel);
-    }
+  const hasGpsPin = property.latitude !== null && property.latitude !== undefined &&
+    property.longitude !== null && property.longitude !== undefined &&
+    Number.isFinite(Number(property.latitude)) && Number.isFinite(Number(property.longitude)) &&
+    Math.abs(Number(property.latitude)) <= 90 && Math.abs(Number(property.longitude)) <= 180;
+  const exactLocationShared = property.public_location_enabled === true && hasGpsPin;
+  const mapSearch = exactLocationShared
+    ? Number(property.latitude) + "," + Number(property.longitude)
+    : [property.suburb, property.city, property.province, "South Africa"].filter(Boolean).join(", ");
+  if (mapSearch) {
+    const mapPanel = el("section", "content-card");
+    mapPanel.append(el("h2", "", "Find this property"));
+    mapPanel.append(el("p", "trust", exactLocationShared
+      ? "Exact property location shared by the Property Partner. Open Google Maps for driving directions and voice navigation."
+      : "Approximate area shown to protect the property's exact address. Google Maps will guide you to the suburb or town; contact the Property Partner for the exact meeting point."));
+    const map = document.createElement("iframe");
+    map.src = "https://www.google.com/maps?q=" + encodeURIComponent(mapSearch) + "&output=embed";
+    map.title = "Map showing " + (property.title || "the property") + " in " + (location || "South Africa");
+    map.loading = "lazy";
+    map.referrerPolicy = "no-referrer-when-downgrade";
+    map.style.cssText = "width:100%;height:300px;border:0;border-radius:12px";
+    const directions = el("a", "chat", "GET DRIVING DIRECTIONS");
+    directions.href = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(mapSearch) + "&travelmode=driving";
+    directions.target = "_blank";
+    directions.rel = "noopener noreferrer";
+    directions.setAttribute("aria-label", "Get driving directions to " + (property.title || "this property") + " using Google Maps");
+    mapPanel.append(map, directions);
+    left.append(mapPanel);
   }
 
   const card = el("aside", "booking-card");
