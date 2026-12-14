@@ -2946,7 +2946,7 @@ app.post("/api/guest-chat/room/messages",async(req,res,next)=>{
     if(!body||body.length>4000) return res.status(400).json({success:false,message:"Messages must contain between 1 and 4,000 characters."});
     const room=await pool.query("SELECT id,status FROM public.guest_chat_rooms WHERE access_token_hash=$1",[guestTokenHash(token)]);
     if(!room.rowCount||room.rows[0].status!=="open") return res.status(404).json({success:false,message:"This chat room is closed or unavailable."});
-    const result=await pool.query("WITH msg AS (INSERT INTO public.guest_chat_messages(room_id,sender_type,body) VALUES($1,'visitor',$2) RETURNING id,sender_type,body,created_at) UPDATE public.guest_chat_rooms SET updated_at=NOW() WHERE id=$1 RETURNING (SELECT row_to_json(msg) FROM msg) AS message",[room.rows[0].id,body]);
+    const result=await pool.query("WITH msg AS (INSERT INTO public.guest_chat_messages(room_id,sender_type,body) VALUES($1,'visitor',$2) RETURNING id,sender_type,body,created_at) UPDATE public.guest_chat_rooms SET updated_at=NOW(),archived_at=NULL WHERE id=$1 RETURNING (SELECT row_to_json(msg) FROM msg) AS message",[room.rows[0].id,body]);
     return res.status(201).json({success:true,message:result.rows[0].message});
   } catch(error){next(error);}
 });
@@ -2975,10 +2975,20 @@ app.delete("/api/guest-chat/room/messages/:messageId",async(req,res,next)=>{
     return res.json({success:true,message:result.rows[0]});
   } catch(error){next(error);}
 });
+app.post("/api/landlord/guest-chat/rooms/archive-all",requireAuth,requireLandlord,async(req,res,next)=>{
+  noStore(res);
+  try {
+    const result=await pool.query(
+      "UPDATE public.guest_chat_rooms SET archived_at=NOW() WHERE landlord_id=$1 AND archived_at IS NULL RETURNING id",
+      [req.landlord.user_id]
+    );
+    return res.json({success:true,archived_count:result.rowCount});
+  } catch(error){next(error);}
+});
 app.get("/api/landlord/guest-chat/rooms",requireAuth,requireLandlord,async(req,res,next)=>{
   noStore(res);
   try {
-    const result=await pool.query("SELECT r.id,r.property_title,r.visitor_name,r.created_at,r.updated_at,r.status,(SELECT body FROM public.guest_chat_messages m WHERE m.room_id=r.id ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS last_message,(SELECT created_at FROM public.guest_chat_messages m WHERE m.room_id=r.id ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS last_message_at,(SELECT COUNT(*)::int FROM public.guest_chat_messages m WHERE m.room_id=r.id AND m.sender_type='visitor' AND m.read_at IS NULL) AS unread_count FROM public.guest_chat_rooms r WHERE r.landlord_id=$1 ORDER BY r.updated_at DESC LIMIT 200",[req.landlord.user_id]);
+    const result=await pool.query("SELECT r.id,r.property_title,r.visitor_name,r.created_at,r.updated_at,r.status,(SELECT body FROM public.guest_chat_messages m WHERE m.room_id=r.id ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS last_message,(SELECT created_at FROM public.guest_chat_messages m WHERE m.room_id=r.id ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS last_message_at,(SELECT COUNT(*)::int FROM public.guest_chat_messages m WHERE m.room_id=r.id AND m.sender_type='visitor' AND m.read_at IS NULL) AS unread_count FROM public.guest_chat_rooms r WHERE r.landlord_id=$1 AND r.archived_at IS NULL ORDER BY r.updated_at DESC LIMIT 200",[req.landlord.user_id]);
     return res.json({success:true,rooms:result.rows});
   } catch(error){next(error);}
 });
@@ -3114,6 +3124,10 @@ ALTER TABLE public.landlord_contact_messages
 ALTER TABLE public.landlord_contact_messages
   ADD CONSTRAINT landlord_contact_messages_status_check
   CHECK (status IN ('new', 'contacted', 'invited_to_apply', 'not_proceeding', 'handled'));`).catch(error => console.error("Landlord contact inbox schema check failed:", error.message));
+
+// Allow Property Partners to clear their inbox without deleting guest chat history.
+pool.query("ALTER TABLE public.guest_chat_rooms ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;")
+  .catch(error => console.error("Guest chat inbox archive schema check failed:", error.message));
 
 // Ensure Wi-Fi and minimum-stay features exist on existing installations.
 pool.query(`ALTER TABLE public.properties
