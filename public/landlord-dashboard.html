@@ -484,12 +484,12 @@
               <div class="form-field full-width"><label for="propertyAddress">Street address *</label><input id="propertyAddress" maxlength="2000" placeholder="Enter the street address" required></div>
               <div class="form-field full-width" style="border:1px solid #d6ad55;border-radius:10px;padding:14px;">
                 <strong>PROPERTY GPS LOCATION</strong>
-                <p class="field-help">Capture the property's position while you are there, or enter its coordinates. Tenants will see an approximate map pin to help them find the area.</p>
-                <button class="secondary-button" id="capturePropertyGps" type="button">◎ USE THIS PHONE'S GPS</button>
-                <div id="propertyGpsStatus" role="status" aria-live="polite" class="field-help">GPS coordinates have not been captured.</div>
-                <div class="form-field"><label for="propertyLatitude">Latitude</label><input id="propertyLatitude" type="number" min="-90" max="90" step="any" inputmode="decimal" placeholder="-33.9249"></div>
-                <div class="form-field"><label for="propertyLongitude">Longitude</label><input id="propertyLongitude" type="number" min="-180" max="180" step="any" inputmode="decimal" placeholder="18.4241"></div>
-                <p class="field-help">The public map normally shows an approximate location. Turn this on only if you want every visitor to see the exact GPS pin and get directions directly to the property.</p>
+                <p class="field-help">While you are at the property, tap the button below. RENTAL CONNECT SA will save the GPS location privately in the background. You do not need to read or enter coordinates.</p>
+                <button class="secondary-button" id="capturePropertyGps" type="button">◎ CAPTURE PROPERTY LOCATION</button>
+                <div id="propertyGpsStatus" role="status" aria-live="polite" class="field-help">Property location has not been captured yet.</div>
+                <input id="propertyLatitude" type="hidden">
+                <input id="propertyLongitude" type="hidden">
+                <p class="field-help">By default, tenants see only the approximate suburb or town. Enable exact sharing only when you want visitors to navigate directly to the property's GPS pin.</p>
                 <label style="display:flex;align-items:flex-start;gap:10px;margin-top:12px;">
                   <input id="propertyPublicLocation" type="checkbox" style="width:auto;margin-top:3px;">
                   <span><strong>Share exact GPS location publicly</strong><br><small>Anyone viewing this published listing can open directions to the exact pin. Leave unchecked to protect the property's precise location.</small></span>
@@ -644,7 +644,7 @@
 
     document.getElementById("capturePropertyGps")?.addEventListener("click", () => {
       if (!navigator.geolocation) {
-        if (propertyGpsStatus) propertyGpsStatus.textContent = "GPS is not supported by this browser. You can enter coordinates manually.";
+        if (propertyGpsStatus) propertyGpsStatus.textContent = "Location services are not supported by this browser. Please use a device with GPS.";
         return;
       }
       const button = document.getElementById("capturePropertyGps");
@@ -653,12 +653,12 @@
       navigator.geolocation.getCurrentPosition(position => {
         propertyLatitudeInput.value = position.coords.latitude.toFixed(7);
         propertyLongitudeInput.value = position.coords.longitude.toFixed(7);
-        if (propertyGpsStatus) propertyGpsStatus.textContent = "GPS location captured. Save the property to store these coordinates.";
+        if (propertyGpsStatus) propertyGpsStatus.textContent = "Property location captured successfully. Save the property to store it.";
         button.disabled = false;
       }, error => {
         const messages = {
           1: "Location permission was denied. Allow location access in your phone or browser settings, then try again.",
-          2: "Your phone could not determine its location. Try again outdoors or enter coordinates manually.",
+          2: "Your phone could not determine its location. Try again outdoors and make sure location services are enabled.",
           3: "GPS request timed out. Please try again."
         };
         if (propertyGpsStatus) propertyGpsStatus.textContent = messages[error.code] || "GPS could not be captured. Please try again.";
@@ -2301,7 +2301,7 @@ function resetPropertyForm() {
   if (!propertyForm) return;
 
   propertyForm.reset();
-  if (propertyGpsStatus) propertyGpsStatus.textContent = "GPS coordinates have not been captured.";
+  if (propertyGpsStatus) propertyGpsStatus.textContent = "Property location has not been captured yet.";
 updatePricingSelection(null);
   propertyPhotos = [];
   parkingPhotos = [];
@@ -2397,8 +2397,8 @@ document.getElementById("mealSelfCatering").checked =
   propertyLongitudeInput.value = property.longitude ?? "";
   document.getElementById("propertyPublicLocation").checked = property.public_location_enabled === true;
   if (propertyGpsStatus) propertyGpsStatus.textContent = property.latitude != null && property.longitude != null
-    ? "Saved GPS coordinates are loaded."
-    : "GPS coordinates have not been captured.";
+    ? "Saved property location is loaded."
+    : "Property location has not been captured yet.";
 
   const status = String(
     property.listing_status ?? property.status ?? "pending"
