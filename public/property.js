@@ -4,6 +4,7 @@ const root = document.getElementById("propertyRoot");
 const authUrl = import.meta.env.VITE_NEON_AUTH_URL;
 const auth = authUrl ? createAuthClient(authUrl) : null;
 const money = new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR", maximumFractionDigits: 0 });
+let pendingChat = null;
 
 function el(tag, className, value) {
   const item = document.createElement(tag);
@@ -73,8 +74,16 @@ async function startChat(propertyId, button, notice) {
     notice.hidden = false;
     button.disabled = false;
     button.textContent = original;
-    if (/sign in|authentication/i.test(error.message)) {
-      document.querySelector(".nav a:last-child")?.click();
+    if (/sign in|authentication|unauthorized|\\b401\\b/i.test(error.message)) {
+      pendingChat = { propertyId, button, notice };
+      notice.textContent = "Please sign in to contact the Property Partner. After sign-in, we will reopen this property's chat.";
+      notice.hidden = false;
+      const signInTrigger = document.createElement("a");
+      signInTrigger.href = "#account";
+      signInTrigger.hidden = true;
+      document.body.append(signInTrigger);
+      signInTrigger.click();
+      signInTrigger.remove();
     }
   }
 }
@@ -320,3 +329,11 @@ async function load() {
 }
 
 load();
+
+
+window.addEventListener("rentalconnect:authenticated", () => {
+  if (!pendingChat) return;
+  const nextChat = pendingChat;
+  pendingChat = null;
+  startChat(nextChat.propertyId, nextChat.button, nextChat.notice);
+});
