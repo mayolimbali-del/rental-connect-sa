@@ -46,10 +46,31 @@ function addPrice(container, label, value, suffix) {
 
 async function startChat(propertyId, button, notice) {
   button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  button.dataset.chatOpening = "true";
+  button.dataset.chatOriginalLabel ||= "CHAT WITH PROPERTY PARTNER";
   button.textContent = "Opening private chat…";
   notice.hidden = true;
-  window.location.href = "/guest-chat.html?property=" + encodeURIComponent(propertyId);
+  window.location.assign("/guest-chat.html?property=" + encodeURIComponent(propertyId));
+  window.setTimeout(() => {
+    if (!button.isConnected || window.location.pathname.includes("guest-chat")) return;
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+    button.dataset.chatOpening = "false";
+    button.textContent = button.dataset.chatOriginalLabel;
+    notice.hidden = false;
+    notice.textContent = "The chat page did not open. Please try again.";
+  }, 8000);
 }
+
+window.addEventListener("pageshow", () => {
+  const button = document.querySelector("[data-chat-opening='true']");
+  if (!button) return;
+  button.disabled = false;
+  button.removeAttribute("aria-busy");
+  button.dataset.chatOpening = "false";
+  button.textContent = button.dataset.chatOriginalLabel || "CHAT WITH PROPERTY PARTNER";
+});
 
 function render(property) {
   root.replaceChildren();
