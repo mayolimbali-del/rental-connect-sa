@@ -24,3 +24,6 @@ CREATE TABLE IF NOT EXISTS public.guest_chat_messages (
 CREATE INDEX IF NOT EXISTS guest_chat_messages_room_created_idx ON public.guest_chat_messages (room_id, created_at ASC, id ASC);
 REVOKE ALL ON public.guest_chat_rooms FROM PUBLIC;
 REVOKE ALL ON public.guest_chat_messages FROM PUBLIC;
+
+ALTER TABLE public.guest_chat_messages ADD COLUMN IF NOT EXISTS edited_at TIMESTAMPTZ;
+ALTER TABLE public.guest_chat_messages ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
