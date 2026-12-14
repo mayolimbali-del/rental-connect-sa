@@ -2873,6 +2873,100 @@ app.post("/api/conversations/:id/messages", requireAuth, async (req, res, next) 
 });
 
 
+// Private guest chat: a fresh room is created for every property enquiry.
+function guestTokenHash(token) { return crypto.createHash("sha256").update(token).digest("hex"); }
+function guestRoomToken(req) {
+  const header=req.headers.authorization||"";
+  return header.startsWith("Bearer ")?header.slice(7).trim():"";
+}
+function noStore(res) {
+  res.set("Cache-Control","no-store, private");
+  res.set("Referrer-Policy","no-referrer");
+  res.set("X-Robots-Tag","noindex, nofollow, noarchive");
+}
+app.post("/api/guest-chat/rooms",async(req,res,next)=>{
+  noStore(res);
+  try {
+    const propertyId=req.body.property_id;
+    const name=typeof req.body.name==="string"?req.body.name.trim().slice(0,120):"";
+    const email=typeof req.body.email==="string"?req.body.email.trim().toLowerCase().slice(0,254):"";
+    const phone=typeof req.body.phone==="string"?req.body.phone.trim().slice(0,40):"";
+    if(!isValidUuid(propertyId)||name.length<2||(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))
+      return res.status(400).json({success:false,message:"Enter your name and a valid email address, or leave email blank."});
+    const target=await pool.query(
+      "SELECT p.id,p.title,p.landlord_id FROM public.properties p JOIN public.users u ON u.id=p.landlord_id AND u.role='landlord' AND u.account_status='active' JOIN public.landlord_profiles lp ON lp.user_id=u.id AND lp.verification_status='verified' WHERE p.id=$1 AND LOWER(COALESCE(p.listing_status,'')) IN ('published','available') LIMIT 1",[propertyId]);
+    if(!target.rowCount) return res.status(404).json({success:false,message:"This property is not available for a new enquiry."});
+    const token=crypto.randomBytes(32).toString("base64url");
+    const room=await pool.query(
+      "INSERT INTO public.guest_chat_rooms(property_id,landlord_id,property_title,visitor_name,visitor_email,visitor_phone,access_token_hash) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,property_title,created_at",
+      [propertyId,target.rows[0].landlord_id,target.rows[0].title,name,email||null,phone||null,guestTokenHash(token)]);
+    return res.status(201).json({success:true,room:room.rows[0],access_token:token});
+  } catch(error){next(error);}
+});
+app.get("/api/guest-chat/room",async(req,res,next)=>{
+  noStore(res);
+  try {
+    const token=guestRoomToken(req);
+    if(!token||token.length<40) return res.status(401).json({success:false,message:"This private chat link is invalid."});
+    const room=await pool.query("SELECT id,property_title,visitor_name,status,created_at FROM public.guest_chat_rooms WHERE access_token_hash=$1",[guestTokenHash(token)]);
+    if(!room.rowCount) return res.status(404).json({success:false,message:"This private chat room could not be found."});
+    return res.json({success:true,room:room.rows[0]});
+  } catch(error){next(error);}
+});
+app.get("/api/guest-chat/room/messages",async(req,res,next)=>{
+  noStore(res);
+  try {
+    const token=guestRoomToken(req);
+    if(!token) return res.status(401).json({success:false,message:"Private chat link required."});
+    const room=await pool.query("SELECT id,status FROM public.guest_chat_rooms WHERE access_token_hash=$1",[guestTokenHash(token)]);
+    if(!room.rowCount) return res.status(404).json({success:false,message:"Chat room not found."});
+    await pool.query("UPDATE public.guest_chat_messages SET read_at=NOW() WHERE room_id=$1 AND sender_type='property_partner' AND read_at IS NULL",[room.rows[0].id]);
+    const messages=await pool.query("SELECT id,sender_type,body,created_at FROM public.guest_chat_messages WHERE room_id=$1 ORDER BY created_at,id LIMIT 200",[room.rows[0].id]);
+    return res.json({success:true,status:room.rows[0].status,messages:messages.rows});
+  } catch(error){next(error);}
+});
+app.post("/api/guest-chat/room/messages",async(req,res,next)=>{
+  noStore(res);
+  try {
+    const token=guestRoomToken(req),body=typeof req.body.body==="string"?req.body.body.trim():"";
+    if(!token) return res.status(401).json({success:false,message:"Private chat link required."});
+    if(!body||body.length>4000) return res.status(400).json({success:false,message:"Messages must contain between 1 and 4,000 characters."});
+    const room=await pool.query("SELECT id,status FROM public.guest_chat_rooms WHERE access_token_hash=$1",[guestTokenHash(token)]);
+    if(!room.rowCount||room.rows[0].status!=="open") return res.status(404).json({success:false,message:"This chat room is closed or unavailable."});
+    const result=await pool.query("WITH msg AS (INSERT INTO public.guest_chat_messages(room_id,sender_type,body) VALUES($1,'visitor',$2) RETURNING id,sender_type,body,created_at) UPDATE public.guest_chat_rooms SET updated_at=NOW() WHERE id=$1 RETURNING (SELECT row_to_json(msg) FROM msg) AS message",[room.rows[0].id,body]);
+    return res.status(201).json({success:true,message:result.rows[0].message});
+  } catch(error){next(error);}
+});
+app.get("/api/landlord/guest-chat/rooms",requireAuth,requireLandlord,async(req,res,next)=>{
+  noStore(res);
+  try {
+    const result=await pool.query("SELECT r.id,r.property_title,r.visitor_name,r.created_at,r.updated_at,r.status,(SELECT body FROM public.guest_chat_messages m WHERE m.room_id=r.id ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS last_message,(SELECT created_at FROM public.guest_chat_messages m WHERE m.room_id=r.id ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS last_message_at,(SELECT COUNT(*)::int FROM public.guest_chat_messages m WHERE m.room_id=r.id AND m.sender_type='visitor' AND m.read_at IS NULL) AS unread_count FROM public.guest_chat_rooms r WHERE r.landlord_id=$1 ORDER BY r.updated_at DESC LIMIT 200",[req.landlord.user_id]);
+    return res.json({success:true,rooms:result.rows});
+  } catch(error){next(error);}
+});
+app.get("/api/landlord/guest-chat/rooms/:id/messages",requireAuth,requireLandlord,async(req,res,next)=>{
+  noStore(res);
+  try {
+    if(!isValidUuid(req.params.id)) return res.status(400).json({success:false,message:"Invalid chat room."});
+    const room=await pool.query("SELECT id,property_title,visitor_name,status FROM public.guest_chat_rooms WHERE id=$1 AND landlord_id=$2",[req.params.id,req.landlord.user_id]);
+    if(!room.rowCount) return res.status(404).json({success:false,message:"Chat room not found."});
+    await pool.query("UPDATE public.guest_chat_messages SET read_at=NOW() WHERE room_id=$1 AND sender_type='visitor' AND read_at IS NULL",[req.params.id]);
+    const messages=await pool.query("SELECT id,sender_type,body,created_at FROM public.guest_chat_messages WHERE room_id=$1 ORDER BY created_at,id LIMIT 200",[req.params.id]);
+    return res.json({success:true,room:room.rows[0],messages:messages.rows});
+  } catch(error){next(error);}
+});
+app.post("/api/landlord/guest-chat/rooms/:id/messages",requireAuth,requireLandlord,async(req,res,next)=>{
+  noStore(res);
+  try {
+    if(!isValidUuid(req.params.id)) return res.status(400).json({success:false,message:"Invalid chat room."});
+    const body=typeof req.body.body==="string"?req.body.body.trim():"";
+    if(!body||body.length>4000) return res.status(400).json({success:false,message:"Messages must contain between 1 and 4,000 characters."});
+    const result=await pool.query("WITH msg AS (INSERT INTO public.guest_chat_messages(room_id,sender_type,body) SELECT id,'property_partner',$2 FROM public.guest_chat_rooms WHERE id=$1 AND landlord_id=$3 AND status='open' RETURNING id,sender_type,body,created_at) UPDATE public.guest_chat_rooms SET updated_at=NOW() WHERE id=$1 AND landlord_id=$3 AND EXISTS(SELECT 1 FROM msg) RETURNING (SELECT row_to_json(msg) FROM msg) AS message",[req.params.id,body,req.landlord.user_id]);
+    if(!result.rowCount||!result.rows[0].message) return res.status(404).json({success:false,message:"Chat room not found or closed."});
+    return res.status(201).json({success:true,message:result.rows[0].message});
+  } catch(error){next(error);}
+});
+
 // ==========================================
 // WEBSITE
 // ==========================================
@@ -2908,6 +3002,8 @@ app.get("/landlord/sign-in", (req, res) =>
 app.get("/landlord/dashboard", (req, res) => res.sendFile(path.join(__dirname, "dist", "landlord-dashboard.html")));
 app.get("/landlord-dashboard", (req, res) => res.redirect(301, "/landlord/dashboard"));
 app.get("/admin", (req, res) => res.sendFile(path.join(__dirname, "dist", "admin.html")));
+app.get("/guest-chat", (req,res) => res.sendFile(path.join(__dirname,"dist","guest-chat.html")));
+app.get("/property-partner-messages", (req,res) => res.sendFile(path.join(__dirname,"dist","property-partner-messages.html")));
 // Handle unknown routes
 app.use((req, res) => {
   res.status(404).json({
