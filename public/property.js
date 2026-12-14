@@ -58,8 +58,6 @@ async function startChat(propertyId, button, notice) {
     button.removeAttribute("aria-busy");
     button.dataset.chatOpening = "false";
     button.textContent = button.dataset.chatOriginalLabel;
-    notice.hidden = false;
-    notice.textContent = "The chat page did not open. Please try again.";
   }, 8000);
 }
 
