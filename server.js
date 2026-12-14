@@ -775,7 +775,7 @@ app.get(
            COUNT(p.id)::int AS total_properties,
 
            COUNT(p.id) FILTER (
-             WHERE LOWER(COALESCE(p.listing_status, '')) = 'published'
+             WHERE LOWER(COALESCE(p.listing_status, '')) IN ('published', 'available')
            )::int AS available_properties,
 
            COUNT(p.id) FILTER (
@@ -1980,7 +1980,7 @@ app.get("/api/properties", async (req, res, next) => {
          p.meal_options,
          p.created_at
        FROM public.properties p
-       WHERE LOWER(COALESCE(p.listing_status, '')) = 'published'
+       WHERE LOWER(COALESCE(p.listing_status, '')) IN ('published', 'available')
          AND (
            $1::text = ''
            OR CONCAT_WS(' ', p.suburb, p.city, p.province)
@@ -2071,7 +2071,7 @@ app.get("/api/properties/:id", async (req, res, next) => {
               p.created_at
        FROM public.properties p
        WHERE p.id = $1
-         AND LOWER(COALESCE(p.listing_status, '')) = 'published'
+         AND LOWER(COALESCE(p.listing_status, '')) IN ('published', 'available')
        LIMIT 1`,
       [req.params.id]
     );
@@ -2372,7 +2372,7 @@ app.get("/api/admin/overview", requireOwnerAdmin, async (req, res, next) => {
         (SELECT COUNT(*)::int FROM public.users WHERE role = 'admin') AS admins,
         (SELECT COUNT(*)::int FROM public.users WHERE account_status = 'suspended') AS suspended_users,
         (SELECT COUNT(*)::int FROM public.properties) AS total_properties,
-        (SELECT COUNT(*)::int FROM public.properties WHERE listing_status = 'published') AS published_properties,
+        (SELECT COUNT(*)::int FROM public.properties WHERE LOWER(COALESCE(listing_status, '')) IN ('published', 'available')) AS published_properties,
         (SELECT COUNT(*)::int FROM public.properties WHERE listing_status = 'pending') AS pending_properties,
         (SELECT COUNT(*)::int FROM public.enquiries) AS total_enquiries,
         (SELECT COUNT(*)::int FROM public.viewing_requests) AS total_viewing_requests,
@@ -2606,7 +2606,7 @@ app.get("/api/properties/:id/availability", async (req, res, next) => {
     const { id } = req.params;
     if (!isValidUuid(id)) return res.status(400).json({ success: false, message: "Invalid property ID." });
     const property = await pool.query(
-      "SELECT id FROM public.properties WHERE id = $1 AND LOWER(COALESCE(listing_status,'')) = 'published'",
+      "SELECT id FROM public.properties WHERE id = $1 AND LOWER(COALESCE(listing_status,'')) IN ('published', 'available')",
       [id]
     );
     if (!property.rowCount) return res.status(404).json({ success: false, message: "Property not available." });
@@ -2642,7 +2642,7 @@ app.post("/api/properties/:id/stay-requests", requireAuth, async (req, res, next
       `WITH target AS (
          SELECT p.id, p.landlord_id, p.max_guests, COALESCE(p.min_stay_days, 1) AS min_stay_days
          FROM public.properties p
-         WHERE p.id = $1 AND p.listing_status = 'published'
+         WHERE p.id = $1 AND LOWER(COALESCE(p.listing_status, '')) IN ('published', 'available')
            AND p.nightly_rate IS NOT NULL AND p.landlord_id <> $2
        )
        INSERT INTO public.stay_requests (property_id, guest_id, check_in, check_out, guests, message)
@@ -2726,7 +2726,7 @@ app.post("/api/properties/:id/conversations", requireAuth, async (req, res, next
        SELECT p.id, p.title, $2, p.landlord_id
        FROM public.properties p
        WHERE p.id = $1
-         AND LOWER(COALESCE(p.listing_status, '')) = 'published'
+         AND LOWER(COALESCE(p.listing_status, '')) IN ('published', 'available')
          AND p.landlord_id <> $2
        ON CONFLICT (property_id, tenant_id)
          WHERE property_id IS NOT NULL
