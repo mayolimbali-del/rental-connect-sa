@@ -782,7 +782,7 @@ async function handleSubmit(event) {
             showMessage(role === "landlord"
               ? "Welcome back! Your Property Partner dashboard is ready."
               : "Welcome! Your account is ready. You can now contact property owners.");
-            setTimeout(closeAuth, 1600);
+            setTimeout(() => { closeAuth(); window.dispatchEvent(new Event("rentalconnect:authenticated")); }, 1600);
           }
         } catch (accountError) {
           console.error("Account setup error:", accountError);
