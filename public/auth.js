@@ -881,7 +881,7 @@ async function updateAuthNavigation() {
       }
     } else {
       if (navButton) {
-        navButton.textContent = "Sign In";
+        navButton.textContent = "Tenant Sign In";
         navButton.href = "#account";
       }
       if (messagesNav) messagesNav.hidden = true;
