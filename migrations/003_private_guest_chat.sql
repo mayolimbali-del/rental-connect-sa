@@ -27,3 +27,5 @@ REVOKE ALL ON public.guest_chat_messages FROM PUBLIC;
 
 ALTER TABLE public.guest_chat_messages ADD COLUMN IF NOT EXISTS edited_at TIMESTAMPTZ;
 ALTER TABLE public.guest_chat_messages ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+
+ALTER TABLE public.guest_chat_rooms ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
