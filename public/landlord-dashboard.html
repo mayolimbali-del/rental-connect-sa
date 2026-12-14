@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#07172f">
-  <title>Landlord Dashboard | RENTAL CONNECT SA</title>
+  <title>Property Partner Dashboard | RENTAL CONNECT SA</title>
   <style>
     :root {
       --gold:#d6ad55; --gold-light:#f0d48d; --black:#f5f7fa;
@@ -250,7 +250,7 @@
     <aside class="sidebar" id="sidebar">
       <div class="brand">
         <div style="display:flex;align-items:center;gap:10px"><img src="/app-icon.svg" alt="" width="38" height="38"><div class="brand-name">RENTAL CONNECT SA</div></div>
-        <div class="brand-subtitle">LANDLORD PORTAL</div>
+        <div class="brand-subtitle">PROPERTY PARTNER PORTAL</div>
       </div>
       <div class="nav-label">MAIN MENU</div>
       <button class="nav-item active" data-page="overview"><span class="nav-icon">▦</span> Overview</button>
@@ -282,7 +282,7 @@
           <div class="page-title" id="topPageTitle">DASHBOARD OVERVIEW</div>
         </div>
         <div class="topbar-right">
-          <span class="account-label" id="topAccountName">Landlord Account</span>
+          <span class="account-label" id="topAccountName">Property Partner Account</span>
           <button class="profile-avatar-button" id="topProfilePhoto" type="button" title="Open My Profile" aria-label="Open My Profile"><span class="avatar-placeholder">♙</span></button>
           <button class="signout" id="signOutBtn" type="button">SIGN OUT</button>
         </div>
@@ -291,10 +291,10 @@
       <main class="content">
         <section class="page-section active" id="page-overview">
           <div class="welcome">
-            <div class="welcome-tag">LANDLORD CONTROL CENTRE</div>
+            <div class="welcome-tag">PROPERTY PARTNER CENTRE</div>
             <h1 id="landlordName">Welcome!</h1>
             <p>Manage your properties, connect with prospective tenants and oversee your rental business from one place.</p>
-            <div class="verified">✓ Your landlord account has been successfully verified</div>
+            <div class="verified">✓ Your Property Partner account has been successfully verified</div>
           </div>
           <div class="section-heading"><div><h2>Business Overview</h2><p>Your rental activity at a glance</p></div></div>
          
@@ -407,6 +407,11 @@
 <div class="form-field">
   <label for="propertyNightlyPrice">Nightly price (R)</label>
   <input id="propertyNightlyPrice" type="number" min="1" step="0.01" placeholder="850">
+</div>
+<div class="form-field">
+  <label for="propertyMinStayDays">Minimum stay (nights)</label>
+  <input id="propertyMinStayDays" type="number" min="1" max="365" step="1" value="1">
+  <small class="field-help">For nightly accommodation, set how many nights a guest must book. For example, 3 means at least 3 nights.</small>
 </div>
 
 <div class="form-field">
@@ -569,7 +574,7 @@
         <section class="page-section" id="page-notifications"></section>
 
         <section class="page-section" id="page-profile">
-          <div class="section-heading"><div><h2>My Profile</h2><p>Manage your landlord account and profile photograph.</p></div></div>
+          <div class="section-heading"><div><h2>My Profile</h2><p>Manage your Property Partner account and profile photograph.</p></div></div>
           <div class="panel">
             <div class="profile-photo-layout">
               <div class="profile-photo-preview" id="profilePhotoPreview" aria-label="Profile photo preview"><span class="avatar-placeholder">♙</span></div>
@@ -1138,13 +1143,13 @@ document.getElementById("parkingPhotos").addEventListener("change", async event 
       document.getElementById("profileEmail").textContent = landlordData.email || "—";
       document.getElementById("profileAccountType").textContent = landlordData.account_type || "—";
       document.getElementById("profileVerification").textContent = landlordData.verification_status || "—";
-      document.getElementById("profileRole").textContent = landlordData.role || "Landlord";
+      document.getElementById("profileRole").textContent = landlordData.role || "Property Partner";
       document.getElementById("editFullName").value = landlordData.full_name || "";
       document.getElementById("editPhone").value = landlordData.phone || "";
       document.getElementById("editBusinessName").value = landlordData.business_name || "";
       setPhotoElements(landlordData.profile_photo_url || null);
-      document.getElementById("landlordName").textContent = "Welcome, " + (landlordData.full_name || "Landlord") + "!";
-      document.getElementById("topAccountName").textContent = landlordData.full_name || "Landlord Account";
+      document.getElementById("landlordName").textContent = "Welcome, " + (landlordData.full_name || "Property Partner") + "!";
+      document.getElementById("topAccountName").textContent = landlordData.full_name || "Property Partner Account";
     }
 
     async function refreshLandlordProfile() {
@@ -2342,6 +2347,7 @@ updatePricingSelection(null);
     property.rental_price ?? property.monthly_rent ?? "";
       document.getElementById("propertyNightlyPrice").value =
   property.nightly_rate ?? "";
+  document.getElementById("propertyMinStayDays").value = property.min_stay_days ?? 1;
 
 document.getElementById("propertyWeeklyPrice").value =
   property.weekly_rate ?? "";
@@ -2459,6 +2465,7 @@ if (propertyForm) {
       max_guests: document.getElementById("propertyMaxGuests").value || null,
       rental_price: document.getElementById("propertyPrice").value,
       nightly_rate: document.getElementById("propertyNightlyPrice").value,
+      min_stay_days: document.getElementById("propertyMinStayDays").value || 1,
 weekly_rate: document.getElementById("propertyWeeklyPrice").value,
       deposit: document.getElementById("propertyDeposit").value || 0,
       wifi_available: document.getElementById("propertyWifi").checked,
