@@ -443,6 +443,7 @@ const mealOptions = Array.isArray(body.meal_options)
     body.longitude === null
       ? null
       : number(body.longitude, NaN);
+  const publicLocationEnabled = body.public_location_enabled === true;
 
   const accommodationTypes = [
     "Guesthouses and B&Bs",
@@ -519,6 +520,13 @@ const mealOptions = Array.isArray(body.meal_options)
   if (!Number.isInteger(minStayDays) || minStayDays < 1 || minStayDays > 365) {
     return { error: "Minimum stay must be between 1 and 365 days." };
   }
+  if (publicLocationEnabled && (
+    latitude === null || longitude === null ||
+    !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+    Math.abs(latitude) > 90 || Math.abs(longitude) > 180
+  )) {
+    return { error: "Capture valid GPS coordinates before sharing the exact location publicly." };
+  }
 
   if (!Number.isFinite(deposit) || deposit < 0) {
     return { error: "Please enter a valid deposit amount." };
@@ -587,6 +595,7 @@ deposit,
       postal_code: postalCode || null,
       latitude,
       longitude,
+      public_location_enabled: publicLocationEnabled,
       wifi_available: body.wifi_available === true,
       min_stay_days: minStayDays,
       status
@@ -1713,13 +1722,14 @@ app.post(
           max_guests,
           latitude,
           longitude,
+          public_location_enabled,
           wifi_available,
           min_stay_days
         )
         VALUES (
           $1, $2, $3, $4, $5, $6, $7, $8, $9,
           $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-          $21, $22, $23, $24
+          $21, $22, $23, $24, $25
         )
         RETURNING *`,
         [
@@ -1745,6 +1755,7 @@ app.post(
           property.max_guests,
           property.latitude,
           property.longitude,
+          property.public_location_enabled,
           property.wifi_available,
           property.min_stay_days
         ]
@@ -1813,11 +1824,12 @@ app.put(
 max_guests = $19,
            latitude = $20,
            longitude = $21,
-           wifi_available = $22,
-           min_stay_days = $23,
+           public_location_enabled = $22,
+           wifi_available = $23,
+           min_stay_days = $24,
            updated_at = NOW()
-         WHERE id = $24
-  AND landlord_id = $25
+         WHERE id = $25
+  AND landlord_id = $26
          RETURNING *`,
         [
           property.title,
@@ -1841,6 +1853,7 @@ max_guests = $19,
 property.max_guests,
 property.latitude,
 property.longitude,
+property.public_location_enabled,
 property.wifi_available,
 property.min_stay_days,
 req.params.id,
@@ -2046,8 +2059,15 @@ app.get("/api/properties/:id", async (req, res, next) => {
               p.meal_options,
               p.min_stay_days,
               p.wifi_available,
-              ROUND(p.latitude::numeric, 3) AS latitude,
-              ROUND(p.longitude::numeric, 3) AS longitude,
+              COALESCE(p.public_location_enabled, FALSE) AS public_location_enabled,
+              CASE WHEN COALESCE(p.public_location_enabled, FALSE)
+                   THEN p.latitude
+                   ELSE ROUND(p.latitude::numeric, 3)
+              END AS latitude,
+              CASE WHEN COALESCE(p.public_location_enabled, FALSE)
+                   THEN p.longitude
+                   ELSE ROUND(p.longitude::numeric, 3)
+              END AS longitude,
               p.created_at
        FROM public.properties p
        WHERE p.id = $1
@@ -2838,6 +2858,8 @@ pool.query(`ALTER TABLE public.properties
   ADD COLUMN IF NOT EXISTS wifi_available BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE public.properties
   ADD COLUMN IF NOT EXISTS min_stay_days INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE public.properties
+  ADD COLUMN IF NOT EXISTS public_location_enabled BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE public.properties
   DROP CONSTRAINT IF EXISTS properties_min_stay_days_check;
 ALTER TABLE public.properties
