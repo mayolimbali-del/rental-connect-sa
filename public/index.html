@@ -134,7 +134,7 @@
         const details = [
           property.bedrooms ? safeText(property.bedrooms) + " bedrooms" : "",
           property.bathrooms ? safeText(property.bathrooms) + " bathrooms" : "",
-          period !== "monthly" && property.max_guests ? safeText(property.max_guests) + " guests" : ""
+          actualPeriod !== "monthly" && property.max_guests ? safeText(property.max_guests) + " guests" : ""
         ].filter(Boolean).join(" · ");
 
         return '<article class="property-card">' +
