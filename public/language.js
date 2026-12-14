@@ -12,34 +12,58 @@
     tn: {name:"Setswana", map:{
       "Home":"Gae","Find a place":"Batla lefelo","Holiday stays":"Marobalo a malatsi a boikhutso","My messages":"Melaetsa ya me","How it works":"E dira jang","Property Partner Login":"Tsena jaaka Molekane wa Thepa","Find your next place":"Batla lefelo la gago le le latelang","Where are you going?":"O ya kae?","Property type":"Mofuta wa thoto","Stay length":"Boleele jwa bonno","Maximum price (ZAR)":"Tlhwatlhwa e e kwa godimo (ZAR)","Guests (minimum)":"Baeng (bonnye)","Wi-Fi available":"Wi-Fi e teng","Search places":"Batla mafelo","Clear filters":"Tlosa difiltara","Places worth discovering":"Mafelo a a tshwanetseng go ribololwa","Explore places":"Sekaseka mafelo","Find a long-term home":"Batla legae la nako e telele","Book a short stay":"Beakanya bonno jwa nakwana","Your messages":"Melaetsa ya gago","Conversations":"Dipuisano","Choose a conversation":"Tlhopha puisano","Write your message…":"Kwala molaetsa wa gago…","Send":"Romela","SEND":"ROMELA","Back to properties":"Boela kwa dithotong","Guest enquiry messages":"Melaetsa ya dipotso tsa baeng","Clear all enquiries":"Tlosa dipotso tsotlhe","Choose a guest enquiry":"Tlhopha potso ya moeng","Select a room to read and reply.":"Tlhopha phaposi go bala le go araba.","Write a reply…":"Kwala karabo…","App Developer:":"Motsweletsi wa App:"}}
   };
+
+  const extended = {
+    xh: {
+      "Overview":"Amagqabantshintshi","My Properties":"Iipropati zam","Add Property":"Yongeza ipropati","Enquiries":"Imibuzo","Viewing Requests":"Izicelo zokujonga","Stay Bookings":"Ukubhukisha indawo yokuhlala","Availability Calendar":"Ikhalenda yokufumaneka","Applications":"Izicelo","Rental Payments":"Iintlawulo zerenti","Reports & Analytics":"Iingxelo nohlalutyo","Notifications":"Izaziso","My Profile":"Iprofayile yam","Sign Out":"Phuma","Welcome!":"Wamkelekile!","Business Overview":"Amagqabantshintshi eshishini","Total Properties":"Iipropati zizonke","New Enquiries":"Imibuzo emitsha","Unread Messages":"Imiyalezo engafundwanga","Quick Actions":"Izenzo ezikhawulezayo","Available":"Iyafumaneka","Occupied":"Kuhlaliwe","Property title *":"Isihloko sepropati *","Description":"Inkcazelo","Property type *":"Uhlobo lwepropati *","Monthly price (R)":"Ixabiso lenyanga (R)","Weekly price (R)":"Ixabiso leveki (R)","Nightly price (R)":"Ixabiso lobusuku (R)","Bedrooms":"Amagumbi okulala","Bathrooms":"Amagumbi okuhlambela","Parking spaces":"Iindawo zokupaka","Street address *":"Idilesi yesitrato *","City or town *":"Isixeko okanye idolophu *","Province *":"Iphondo *","Postal code":"Ikhowudi yeposi","SAVE PROPERTY":"GCINA IPROPATI","Property Partner":"Iqabane lePropati","Chat with the Property Partner":"Thetha neQabane lePropati","Send":"Thumela","Loading…":"Kuyalayishwa…","Please try again.":"Nceda uzame kwakhona.","Your message was updated.":"Umyalezo wakho uhlaziyiwe.","Your message was deleted.":"Umyalezo wakho ucinyiwe.","No conversations yet":"Akukabikho zincoko","Choose a conversation":"Khetha incoko","Write your message…":"Bhala umyalezo wakho…","Email address":"Idilesi ye-imeyile","Phone number":"Inombolo yomnxeba","Your name *":"Igama lakho *","Your message *":"Umyalezo wakho *","Send message to Admin":"Thumela umyalezo kumlawuli","App Developer:":"Umphuhlisi we-App:"
+    },
+    zu: {
+      "Overview":"Uhlolojikelele","My Properties":"Izindawo zami","Add Property":"Engeza indawo","Enquiries":"Imibuzo","Viewing Requests":"Izicelo zokubuka","Stay Bookings":"Ukubhukha indawo yokuhlala","Availability Calendar":"Ikhalenda yokutholakala","Applications":"Izicelo","Rental Payments":"Izinkokhelo zerenti","Reports & Analytics":"Imibiko nokuhlaziywa","Notifications":"Izaziso","My Profile":"Iphrofayela yami","Sign Out":"Phuma","Welcome!":"Siyakwamukela!","Business Overview":"Uhlolojikelele lwebhizinisi","Total Properties":"Izindawo sezizonke","New Enquiries":"Imibuzo emisha","Unread Messages":"Imilayezo engakafundwa","Quick Actions":"Izenzo ezisheshayo","Available":"Kuyatholakala","Occupied":"Kuhlaliwe","Property title *":"Isihloko sendawo *","Description":"Incazelo","Property type *":"Uhlobo lwendawo *","Monthly price (R)":"Intengo yenyanga (R)","Weekly price (R)":"Intengo yeviki (R)","Nightly price (R)":"Intengo yobusuku (R)","Bedrooms":"Amakamelo okulala","Bathrooms":"Amagumbi okugeza","Parking spaces":"Izindawo zokupaka","Street address *":"Ikheli lomgwaqo *","City or town *":"Idolobha noma ilokishi *","Province *":"Isifundazwe *","Postal code":"Ikhodi yeposi","SAVE PROPERTY":"GCINA INDAWO","Property Partner":"Uzakwethu Wendawo","Chat with the Property Partner":"Xoxa nozakwethu wendawo","Send":"Thumela","Loading…":"Kuyalayishwa…","Please try again.":"Sicela uzame futhi.","Your message was updated.":"Umlayezo wakho ubuyekeziwe.","Your message was deleted.":"Umlayezo wakho ususiwe.","No conversations yet":"Azikho izingxoxo okwamanje","Choose a conversation":"Khetha ingxoxo","Write your message…":"Bhala umlayezo wakho…","Email address":"Ikheli le-imeyili","Phone number":"Inombolo yocingo","Your name *":"Igama lakho *","Your message *":"Umlayezo wakho *","Send message to Admin":"Thumela umlayezo kumlawuli","App Developer:":"Umthuthukisi wohlelo lokusebenza:"
+    },
+    st: {
+      "Overview":"Kakaretso","My Properties":"Thepa ea ka","Add Property":"Eketsa thepa","Enquiries":"Lipotso","Viewing Requests":"Likopo tsa ho sheba","Stay Bookings":"Lipehelo tsa bolulo","Availability Calendar":"Khalendara ea ho fumaneha","Applications":"Likopo","Rental Payments":"Litefo tsa rente","Reports & Analytics":"Litlaleho le tlhahlobo","Notifications":"Litsebiso","My Profile":"Boemo ba ka","Sign Out":"Tsoa","Welcome!":"Rea u amohela!","Business Overview":"Kakaretso ea khoebo","Total Properties":"Thepa kaofela","New Enquiries":"Lipotso tse ncha","Unread Messages":"Melaetsa e sa baloang","Quick Actions":"Liketso tse potlakileng","Available":"E teng","Occupied":"E lula batho","Property title *":"Sehlooho sa thepa *","Description":"Tlhaloso","Property type *":"Mofuta oa thepa *","Monthly price (R)":"Theko ea khoeli (R)","Weekly price (R)":"Theko ea beke (R)","Nightly price (R)":"Theko ea bosiu (R)","Bedrooms":"Likamore tsa ho robala","Bathrooms":"Likamore tsa ho hlapela","Parking spaces":"Libaka tsa ho paka","Street address *":"Aterese ea seterata *","City or town *":"Motse kapa toropo *","Province *":"Provense *","Postal code":"Khoutu ea poso","SAVE PROPERTY":"BOLoka THEPA","Property Partner":"Molekane oa Thepa","Chat with the Property Partner":"Buisana le Molekane oa Thepa","Send":"Romela","Loading…":"E ntse e kenya…","Please try again.":"Ka kopo leka hape.","Your message was updated.":"Molaetsa oa hao o ntlafalitsoe.","Your message was deleted.":"Molaetsa oa hao o hlakotsoe.","No conversations yet":"Ha ho lipuisano hajoale","Choose a conversation":"Khetha puisano","Write your message…":"Ngola molaetsa oa hao…","Email address":"Aterese ea imeile","Phone number":"Nomoro ea mohala","Your name *":"Lebitso la hao *","Your message *":"Molaetsa oa hao *","Send message to Admin":"Romela molaetsa ho motsamaisi","App Developer:":"Moqapi oa App:"
+    },
+    tn: {
+      "Overview":"Tshobokanyo","My Properties":"Dithoto tsa me","Add Property":"Tsenya thoto","Enquiries":"Dipotso","Viewing Requests":"Dikopo tsa go lebelela","Stay Bookings":"Dipeeletso tsa bonno","Availability Calendar":"Khalendara ya go nna teng","Applications":"Dikopo","Rental Payments":"Dituelo tsa rente","Reports & Analytics":"Dipego le tshekatsheko","Notifications":"Dkitsiso","My Profile":"Porofaele ya me","Sign Out":"Tswa","Welcome!":"O amogetswe!","Business Overview":"Tshobokanyo ya kgwebo","Total Properties":"Palogotlhe ya dithoto","New Enquiries":"Dipotso tse disha","Unread Messages":"Melaetsa e e sa balwang","Quick Actions":"Ditiro tse di bonako","Available":"E teng","Occupied":"Go agilwe mo go yone","Property title *":"Setlhogo sa thoto *","Description":"Tlhaloso","Property type *":"Mofuta wa thoto *","Monthly price (R)":"Tlhwatlhwa ya kgwedi (R)","Weekly price (R)":"Tlhwatlhwa ya beke (R)","Nightly price (R)":"Tlhwatlhwa ya bosigo (R)","Bedrooms":"Diphaposi tsa borobalo","Bathrooms":"Diphaposi tsa botlhapelo","Parking spaces":"Mafelo a go paka","Street address *":"Aterese ya mmila *","City or town *":"Toropo kgotsa motse *","Province *":"Porofense *","Postal code":"Khoutu ya poso","SAVE PROPERTY":"BOLoka THOTO","Property Partner":"Molekane wa Thoto","Chat with the Property Partner":"Bua le Molekane wa Thoto","Send":"Romela","Loading…":"E a laisa…","Please try again.":"Tsweetswee leka gape.","Your message was updated.":"Molaetsa wa gago o ntšhwafaditswe.","Your message was deleted.":"Molaetsa wa gago o phimotswe.","No conversations yet":"Ga go na dipuisano ga jaana","Choose a conversation":"Tlhopha puisano","Write your message…":"Kwala molaetsa wa gago…","Email address":"Aterese ya imeile","Phone number":"Nomoro ya mogala","Your name *":"Leina la gago *","Your message *":"Molaetsa wa gago *","Send message to Admin":"Romela molaetsa kwa motsamaising","App Developer:":"Motlhami wa App:"
+    }
+  };
+  Object.entries(extended).forEach(([code, additions]) => Object.assign(languages[code].map, additions));
+
   const storageKey="rental-connect-language";
   const getLang=()=>{try{return localStorage.getItem(storageKey)||"en"}catch{return "en"}};
   const setLang=code=>{const lang=languages[code]?code:"en";try{localStorage.setItem(storageKey,lang)}catch{};document.documentElement.lang=lang==="xh"?"xh":lang==="zu"?"zu":lang==="af"?"af":lang==="st"?"st":lang==="tn"?"tn":"en";translate();};
   const originalText=new WeakMap();
+  const renderedText=new WeakMap();
   const originalAttrs=new WeakMap();
+  const renderedAttrs=new WeakMap();
   function translate(){
     const dict=languages[getLang()].map;
     const walker=document.createTreeWalker(document.documentElement,NodeFilter.SHOW_TEXT);
     let node;
     while((node=walker.nextNode())){
       if(!node.parentElement||node.parentElement.closest("script,style,textarea,input,[data-no-translate],#rc-language-control"))continue;
-      if(!originalText.has(node))originalText.set(node,node.nodeValue);
+      const last=renderedText.get(node);
+      if(!originalText.has(node)||node.nodeValue!==last)originalText.set(node,node.nodeValue);
       const original=originalText.get(node);
       const trimmed=original.trim();
       const translated=dict[trimmed];
       const desired=translated?original.replace(trimmed,translated):original;
       if(node.nodeValue!==desired)node.nodeValue=desired;
+      renderedText.set(node,desired);
     }
     document.querySelectorAll("input[placeholder],textarea[placeholder],input[value],[aria-label],[title],title").forEach(el=>{
       let saved=originalAttrs.get(el);
       if(!saved){saved={};originalAttrs.set(el,saved);}
+      let rendered=renderedAttrs.get(el);
+      if(!rendered){rendered={};renderedAttrs.set(el,rendered);}
       for(const attr of ["placeholder","value","aria-label","title"]){
         const current=el.getAttribute(attr);
-        if(current!==null&&!Object.prototype.hasOwnProperty.call(saved,attr))saved[attr]=current;
+        if(current!==null&&(!Object.prototype.hasOwnProperty.call(saved,attr)||current!==rendered[attr]))saved[attr]=current;
         if(Object.prototype.hasOwnProperty.call(saved,attr)){
           const original=saved[attr];
           const desired=dict[original]||original;
           if(el.getAttribute(attr)!==desired)el.setAttribute(attr,desired);
+          rendered[attr]=desired;
         }
       }
     });
@@ -51,7 +75,7 @@
     const icon=document.createElement("span");icon.textContent="🌐 Language";icon.style.whiteSpace="nowrap";
     const select=document.createElement("select");select.id="rc-language-select";select.style.cssText="max-width:145px;min-height:34px;border-radius:7px;border:1px solid #d6ad55;padding:4px 7px;background:#fff;color:#07172f;font:700 12px Arial,sans-serif";
     Object.entries(languages).forEach(([code,item])=>{const option=document.createElement("option");option.value=code;option.textContent=item.name;select.append(option);});
-    select.value=getLang();select.addEventListener("change",()=>{setLang(select.value);icon.textContent=select.value==="af"?"🌐 Taal":"🌐 Language";});icon.textContent=getLang()==="af"?"🌐 Taal":"🌐 Language";wrap.append(icon,select);document.body.append(wrap);
+    select.value=getLang();select.addEventListener("change",()=>{setLang(select.value);icon.textContent=languages[select.value].name==="Afrikaans"?"🌐 Taal":"🌐 Language";});icon.textContent=getLang()==="af"?"🌐 Taal":"🌐 Language";wrap.append(icon,select);document.body.append(wrap);
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>{mount();translate();});else{mount();translate();}
   new MutationObserver(()=>translate()).observe(document.documentElement,{childList:true,subtree:true,characterData:true});
