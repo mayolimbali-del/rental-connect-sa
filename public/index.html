@@ -59,7 +59,7 @@
       <form id="searchForm" class="search-grid">
         <div class="field"><label for="location">Where are you going?</label><input id="location" type="search" placeholder="City, suburb or area" maxlength="120"></div>
         <div class="field"><label for="propertyType">Property type</label><select id="propertyType"><option value="">All property types</option><option>Room</option><option>Flat / Studio</option><option>Apartment</option><option>House</option><option>Student Accommodation</option><option>Guesthouses and B&Bs</option><option>Hotels</option><option>Lodges and safari accommodation</option><option>Farm stays</option><option>Resorts</option><option>Country houses</option><option>Houseboats</option><option>Commercial</option></select></div>
-        <div class="field"><label for="period">Stay length</label><select id="period"><option value="monthly">Long-term · Monthly</option><option value="weekly">Weekly stay</option><option value="nightly">Short stay · Per night</option></select></div>
+        <div class="field"><label for="period">Stay length</label><select id="period"><option value="any">Any stay length</option><option value="monthly">Long-term · Monthly</option><option value="weekly">Weekly stay</option><option value="nightly">Short stay · Per night</option></select></div>
         <div class="field"><label for="budget">Maximum price (ZAR)</label><input id="budget" type="number" min="1" step="1" inputmode="numeric" placeholder="Any budget"></div>
         <div class="field"><label for="wifiOnly"><input id="wifiOnly" type="checkbox" style="width:auto;margin-right:7px"> Wi-Fi available</label></div>
         <button class="btn btn-dark search-submit" type="submit">Search places</button>
@@ -103,9 +103,17 @@
       })[character]);
     }
 
+    function listingPeriod(property, selectedPeriod) {
+      if (selectedPeriod !== "any") return selectedPeriod;
+      if (property.monthly_rent !== null && property.monthly_rent !== undefined) return "monthly";
+      if (property.weekly_rate !== null && property.weekly_rate !== undefined) return "weekly";
+      return "nightly";
+    }
+
     function selectedPrice(property, period) {
-      if (period === "nightly") return property.nightly_rate;
-      if (period === "weekly") return property.weekly_rate;
+      const actualPeriod = listingPeriod(property, period);
+      if (actualPeriod === "nightly") return property.nightly_rate;
+      if (actualPeriod === "weekly") return property.weekly_rate;
       return property.monthly_rent;
     }
 
@@ -117,8 +125,9 @@
 
       listingGrid.innerHTML = properties.map(property => {
         const location = [property.suburb, property.city, property.province].filter(Boolean).join(", ");
+        const actualPeriod = listingPeriod(property, period);
         const price = selectedPrice(property, period);
-        const periodLabel = period === "nightly" ? "per night" : period === "weekly" ? "per week" : "per month";
+        const periodLabel = actualPeriod === "nightly" ? "per night" : actualPeriod === "weekly" ? "per week" : "per month";
         const photo = property.photo_url
           ? '<img src="' + safeText(property.photo_url) + '" alt="' + safeText(property.title) + '" loading="lazy">'
           : '<span aria-hidden="true">⌂</span>';
