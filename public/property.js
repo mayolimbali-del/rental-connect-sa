@@ -85,6 +85,46 @@ function render(property) {
     mainImage.alt = "Property photograph 1";
     mainImage.loading = "eager";
     main.append(mainImage);
+    let activePhotoIndex = 0;
+    let thumbnails = null;
+    const photoCount = galleryPhotos.length;
+    const photoCountLabel = el("span", "gallery-count", "1 / " + photoCount);
+    const updateSelectedPhoto = nextIndex => {
+      activePhotoIndex = (nextIndex + photoCount) % photoCount;
+      mainImage.src = galleryPhotos[activePhotoIndex];
+      mainImage.alt = "Property photograph " + (activePhotoIndex + 1);
+      photoCountLabel.textContent = (activePhotoIndex + 1) + " / " + photoCount;
+      if (thumbnails) {
+        thumbnails.querySelectorAll(".gallery-thumb").forEach((button, buttonIndex) => {
+          button.setAttribute("aria-pressed", buttonIndex === activePhotoIndex ? "true" : "false");
+        });
+      }
+    };
+    if (photoCount > 1) {
+      const previous = el("button", "gallery-side-nav prev", "‹");
+      previous.type = "button";
+      previous.setAttribute("aria-label", "Previous property photo");
+      const next = el("button", "gallery-side-nav next", "›");
+      next.type = "button";
+      next.setAttribute("aria-label", "Next property photo");
+      previous.addEventListener("click", event => { event.stopPropagation(); updateSelectedPhoto(activePhotoIndex - 1); });
+      next.addEventListener("click", event => { event.stopPropagation(); updateSelectedPhoto(activePhotoIndex + 1); });
+      main.append(previous, next, photoCountLabel);
+      let touchStartX = null;
+      main.addEventListener("touchstart", event => {
+        if (event.touches.length === 1) touchStartX = event.touches[0].clientX;
+      }, {passive:true});
+      main.addEventListener("touchend", event => {
+        if (touchStartX === null || !event.changedTouches.length) return;
+        const distance = event.changedTouches[0].clientX - touchStartX;
+        touchStartX = null;
+        if (Math.abs(distance) >= 45) updateSelectedPhoto(activePhotoIndex + (distance < 0 ? 1 : -1));
+      }, {passive:true});
+      main.addEventListener("keydown", event => {
+        if (event.key === "ArrowRight") { event.preventDefault(); updateSelectedPhoto(activePhotoIndex + 1); }
+        if (event.key === "ArrowLeft") { event.preventDefault(); updateSelectedPhoto(activePhotoIndex - 1); }
+      });
+    }
     const viewer = document.createElement("dialog");
     viewer.className = "photo-viewer";
     const closeViewer = document.createElement("button");
@@ -116,7 +156,7 @@ function render(property) {
     });
     gallery.append(main);
     if (galleryPhotos.length > 1) {
-      const thumbnails = el("div", "gallery-thumbnails");
+      thumbnails = el("div", "gallery-thumbnails");
       galleryPhotos.forEach((url, index) => {
         const thumb = document.createElement("button");
         thumb.type = "button";
@@ -128,13 +168,7 @@ function render(property) {
         image.alt = "";
         image.loading = "lazy";
         thumb.append(image);
-        thumb.addEventListener("click", () => {
-          mainImage.src = url;
-          mainImage.alt = "Property photograph " + (index + 1);
-          thumbnails.querySelectorAll(".gallery-thumb").forEach((button, buttonIndex) => {
-            button.setAttribute("aria-pressed", buttonIndex === index ? "true" : "false");
-          });
-        });
+        thumb.addEventListener("click", () => updateSelectedPhoto(index));
         thumbnails.append(thumb);
       });
       gallery.append(thumbnails);
