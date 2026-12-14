@@ -710,7 +710,7 @@ async function handleSubmit(event) {
             });
             const landlordStatus = await statusResponse.json();
             if (!statusResponse.ok || !landlordStatus.success) {
-              throw new Error(landlordStatus.message || "We could not verify this landlord account.");
+              throw new Error(landlordStatus.message || "We could not verify this Property Partner account.");
             }
             if (!landlordStatus.isLandlord) {
               showMessage("This email is currently set up as a tenant account. You can submit a Property Partner application for Admin review.");
@@ -758,7 +758,7 @@ async function handleSubmit(event) {
                     button.disabled = false;
                     button.textContent = "SIGN IN";
                   } catch (applicationError) {
-                    console.error("Landlord application submission failed:", applicationError);
+                    console.error("Property Partner application submission failed:", applicationError);
                     feedback.style.background = "#652b2b";
                     feedback.textContent = applicationError?.message || "The application could not be submitted. Please try again.";
                     applyButton.disabled = false;
@@ -771,7 +771,7 @@ async function handleSubmit(event) {
               return;
             }
             if (!landlordStatus.approved) {
-              showMessage("Your landlord account is signed in, but Admin approval is still pending. You will be able to open the Property Partner dashboard once approved.");
+              showMessage("Your Property Partner account is signed in, but Admin approval is still pending. You will be able to open the Property Partner dashboard once approved.");
               button.disabled = false;
               button.textContent = "SIGN IN";
               return;
@@ -871,12 +871,12 @@ async function updateAuthNavigation() {
       }
 
       if (listPropertyBtn) {
-        listPropertyBtn.textContent = accountRole === "admin" ? "Open Admin Dashboard" : accountRole === "landlord" ? "Go to Landlord Dashboard" : "My Tenant Dashboard";
+        listPropertyBtn.textContent = accountRole === "admin" ? "Open Admin Dashboard" : accountRole === "landlord" ? "Go to Property Partner Dashboard" : "My Tenant Dashboard";
         listPropertyBtn.href = accountRole === "admin" ? "/admin" : accountRole === "landlord" ? "/landlord/dashboard" : "/tenant/dashboard";
       }
 
       if (landlordJoinBtn) {
-        landlordJoinBtn.textContent = accountRole === "admin" ? "Open Admin Dashboard" : accountRole === "landlord" ? "Go to Landlord Dashboard" : "Apply to become a Property Partner";
+        landlordJoinBtn.textContent = accountRole === "admin" ? "Open Admin Dashboard" : accountRole === "landlord" ? "Go to Property Partner Dashboard" : "Apply to become a Property Partner";
         landlordJoinBtn.href = accountRole === "admin" ? "/admin" : accountRole === "landlord" ? "/landlord/dashboard" : "/landlord";
       }
     } else {
@@ -928,7 +928,7 @@ document.addEventListener("click", async (event) => {
     href === "#account" ||
     href === "#landlords" ||
     text.includes("sign in") ||
-    text.includes("join as a landlord")
+    text.includes("join as a Property Partner")
   ) {
     event.preventDefault();
 
