@@ -828,7 +828,7 @@ async function handleSubmit(event) {
 async function updateAuthNavigation() {
   if (!auth) return;
 
-  const navButton = document.querySelector("a.nav-button");
+  const navButton = document.getElementById("sessionSignOut");
   const messagesNav = document.getElementById("messagesNav");
   const dashboardNav = document.getElementById("dashboardNav");
   const listPropertyBtn = document.getElementById("listPropertyBtn");
@@ -860,6 +860,7 @@ async function updateAuthNavigation() {
 
     if (isSignedIn) {
       if (navButton) {
+        navButton.hidden = false;
         navButton.textContent = "Sign Out";
         navButton.href = "#signout";
       }
@@ -881,7 +882,8 @@ async function updateAuthNavigation() {
       }
     } else {
       if (navButton) {
-        navButton.textContent = "Tenant Sign In";
+        navButton.hidden = true;
+        navButton.textContent = "Sign Out";
         navButton.href = "#account";
       }
       if (messagesNav) messagesNav.hidden = true;
