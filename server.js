@@ -2238,6 +2238,20 @@ app.get("/api/admin/landlord-contact-messages", requireOwnerAdmin, async (req, r
     return res.json({ success: true, messages: result.rows });
   } catch (error) { next(error); }
 });
+app.delete("/api/admin/landlord-contact-messages/:id", requireOwnerAdmin, async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ success: false, message: "Invalid message ID." });
+    const result = await pool.query(
+      `DELETE FROM public.landlord_contact_messages WHERE id = $1 RETURNING id, name`,
+      [id]
+    );
+    if (!result.rows.length) return res.status(404).json({ success: false, message: "Enquiry not found." });
+    await recordAdminAudit("landlord_enquiry_deleted", "landlord_enquiry", result.rows[0].id, "Rejected Property Partner enquiry deleted from the Admin inbox.", { name: result.rows[0].name });
+    return res.json({ success: true, deleted: true });
+  } catch (error) { next(error); }
+});
+
 app.patch("/api/admin/landlord-contact-messages/:id/status", requireOwnerAdmin, async (req, res, next) => {
   try {
     const id = Number(req.params.id);
