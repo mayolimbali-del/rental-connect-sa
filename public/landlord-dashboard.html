@@ -236,12 +236,12 @@
 <body>
   <div id="loading">
     <h2>RENTAL CONNECT SA</h2>
-    <p>Verifying your landlord account...</p>
+    <p>Verifying your Property Partner account...</p>
   </div>
 
   <div id="error">
     <h2>Access unavailable</h2>
-    <p id="errorMessage">We could not verify your landlord account.</p>
+    <p id="errorMessage">We could not verify your Property Partner account.</p>
     <button class="gold-button" onclick="window.location.href='/'">Return to Homepage</button>
   </div>
 
@@ -610,7 +610,7 @@
               <div class="profile-detail"><small>Email address</small><strong id="profileEmail">—</strong></div>
               <div class="profile-detail"><small>Account type</small><strong id="profileAccountType">—</strong></div>
               <div class="profile-detail"><small>Verification status</small><strong id="profileVerification">—</strong></div>
-              <div class="profile-detail"><small>Account role</small><strong id="profileRole">Landlord</strong></div>
+              <div class="profile-detail"><small>Account role</small><strong id="profileRole">Property Partner</strong></div>
             </div>
             <div class="readonly-note">Your email address, account type and verification status are protected account information. Contact platform support if any of these details need to be corrected.</div>
           </div>
@@ -1130,7 +1130,7 @@ document.getElementById("parkingPhotos").addEventListener("change", async event 
       const preview = document.getElementById("profilePhotoPreview");
       if (url) {
         const safeUrl = String(url).replace(/"/g, "&quot;");
-        top.innerHTML = `<img src="${safeUrl}" alt="Landlord profile photo">`;
+        top.innerHTML = `<img src="${safeUrl}" alt="Property Partner profile photo">`;
         preview.innerHTML = `<img src="${safeUrl}" alt="Your profile photo">`;
       } else {
         top.innerHTML = photoPlaceholder();
