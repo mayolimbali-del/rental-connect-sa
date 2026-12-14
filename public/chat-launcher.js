@@ -4,6 +4,7 @@ const authUrl = import.meta.env.VITE_NEON_AUTH_URL;
 const auth = authUrl ? createAuthClient(authUrl) : null;
 const listingGrid = document.getElementById("listingGrid");
 const notice = document.getElementById("marketplaceNotice");
+let pendingChat = null;
 
 function showNotice(button, message) {
   let inlineNotice = button.parentElement.querySelector(".chat-inline-notice");
@@ -76,7 +77,17 @@ listingGrid?.addEventListener("click", async event => {
     button.textContent = originalText;
     showNotice(button, error.message || "We could not open this conversation. Please try again.");
     if (/sign in|authentication|unauthorized|\b401\b/i.test(error.message)) {
+      pendingChat = { button, propertyId: button.dataset.chatPropertyId };
       document.getElementById("chatAuthTrigger")?.click();
     }
   }
+});
+
+
+window.addEventListener("rentalconnect:authenticated", () => {
+  if (!pendingChat) return;
+  const nextChat = pendingChat;
+  pendingChat = null;
+  // Retry the selected listing after tenant sign-in completes.
+  nextChat.button.click();
 });
