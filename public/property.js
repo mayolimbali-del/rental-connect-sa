@@ -114,7 +114,9 @@ function render(property) {
     if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
       const mapPanel = el("section", "content-card");
       mapPanel.append(el("h2", "", "Find this property"));
-      mapPanel.append(el("p", "trust", "This map shows an approximate location to help protect the property's exact address."));
+      mapPanel.append(el("p", "trust", property.public_location_enabled === true
+        ? "The Property Partner has chosen to share this property's exact GPS location. Open directions for turn-by-turn navigation."
+        : "This map shows an approximate location to help protect the property's exact address. Exact directions are not publicly shared."));
       const map = document.createElement("iframe");
       const pad = 0.012;
       const bbox = [lon-pad, lat-pad, lon+pad, lat+pad].join("%2C");
@@ -123,7 +125,7 @@ function render(property) {
       map.loading = "lazy";
       map.referrerPolicy = "no-referrer-when-downgrade";
       map.style.cssText = "width:100%;height:300px;border:0;border-radius:12px";
-      const directions = el("a", "chat", "GET DIRECTIONS");
+      const directions = el("a", "chat", property.public_location_enabled === true ? "GET TURN-BY-TURN DIRECTIONS" : "OPEN APPROXIMATE AREA IN MAPS");
       directions.href = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(lat + "," + lon);
       directions.target = "_blank";
       directions.rel = "noopener noreferrer";
