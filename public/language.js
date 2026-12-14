@@ -15,11 +15,34 @@
   const storageKey="rental-connect-language";
   const getLang=()=>{try{return localStorage.getItem(storageKey)||"en"}catch{return "en"}};
   const setLang=code=>{const lang=languages[code]?code:"en";try{localStorage.setItem(storageKey,lang)}catch{};document.documentElement.lang=lang==="xh"?"xh":lang==="zu"?"zu":lang==="af"?"af":lang==="st"?"st":lang==="tn"?"tn":"en";translate();};
+  const originalText=new WeakMap();
+  const originalAttrs=new WeakMap();
   function translate(){
     const dict=languages[getLang()].map;
     const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
-    let node;while((node=walker.nextNode())){if(!node.parentElement||node.parentElement.closest("script,style,textarea,input,select,option,[data-no-translate]"))continue;const raw=node.nodeValue;const trimmed=raw.trim();if(dict[trimmed])node.nodeValue=raw.replace(trimmed,dict[trimmed]);}
-    document.querySelectorAll("input[placeholder],textarea[placeholder],[aria-label],title").forEach(el=>{for(const attr of ["placeholder","aria-label","title"]){const v=el.getAttribute(attr);if(v&&dict[v])el.setAttribute(attr,dict[v]);}});
+    let node;
+    while((node=walker.nextNode())){
+      if(!node.parentElement||node.parentElement.closest("script,style,textarea,input,select,option,[data-no-translate],#rc-language-control"))continue;
+      if(!originalText.has(node))originalText.set(node,node.nodeValue);
+      const original=originalText.get(node);
+      const trimmed=original.trim();
+      const translated=dict[trimmed];
+      const desired=translated?original.replace(trimmed,translated):original;
+      if(node.nodeValue!==desired)node.nodeValue=desired;
+    }
+    document.querySelectorAll("input[placeholder],textarea[placeholder],[aria-label],title").forEach(el=>{
+      let saved=originalAttrs.get(el);
+      if(!saved){saved={};originalAttrs.set(el,saved);}
+      for(const attr of ["placeholder","aria-label","title"]){
+        const current=el.getAttribute(attr);
+        if(current!==null&&!Object.prototype.hasOwnProperty.call(saved,attr))saved[attr]=current;
+        if(Object.prototype.hasOwnProperty.call(saved,attr)){
+          const original=saved[attr];
+          const desired=dict[original]||original;
+          if(el.getAttribute(attr)!==desired)el.setAttribute(attr,desired);
+        }
+      }
+    });
   }
   function mount(){
     if(document.getElementById("rc-language-control"))return;
