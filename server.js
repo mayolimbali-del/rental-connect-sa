@@ -1936,7 +1936,7 @@ app.get("/api/properties", async (req, res, next) => {
     const period = typeof req.query.period === "string"
       ? req.query.period.trim().toLowerCase()
       : "monthly";
-    const allowedPeriods = ["monthly", "weekly", "nightly"];
+    const allowedPeriods = ["any", "monthly", "weekly", "nightly"];
 
     if (!allowedPeriods.includes(period)) {
       return res.status(400).json({
@@ -1993,6 +1993,7 @@ app.get("/api/properties", async (req, res, next) => {
              WHEN 'monthly' THEN p.monthly_rent
              WHEN 'weekly' THEN p.weekly_rate
              WHEN 'nightly' THEN p.nightly_rate
+             WHEN 'any' THEN COALESCE(p.monthly_rent, p.weekly_rate, p.nightly_rate)
            END
          ) IS NOT NULL
          AND (
@@ -2001,6 +2002,7 @@ app.get("/api/properties", async (req, res, next) => {
                 WHEN 'monthly' THEN p.monthly_rent
                 WHEN 'weekly' THEN p.weekly_rate
                 WHEN 'nightly' THEN p.nightly_rate
+                WHEN 'any' THEN COALESCE(p.monthly_rent, p.weekly_rate, p.nightly_rate)
               END <= $4
          )
        ORDER BY p.created_at DESC
