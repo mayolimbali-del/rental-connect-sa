@@ -105,6 +105,31 @@ function render(property) {
   (Array.isArray(property.meal_options) ? property.meal_options : []).forEach(option => amenities.append(el("span", "amenity", option)));
   if (amenities.childElementCount) summary.append(amenities);
   left.append(gallery, summary);
+
+  if (property.latitude !== null && property.latitude !== undefined && property.longitude !== null && property.longitude !== undefined) {
+    const lat = Number(property.latitude);
+    const lon = Number(property.longitude);
+    if (Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+      const mapPanel = el("section", "content-card");
+      mapPanel.append(el("h2", "", "Find this property"));
+      mapPanel.append(el("p", "trust", "This map shows an approximate location to help protect the property's exact address."));
+      const map = document.createElement("iframe");
+      const pad = 0.012;
+      const bbox = [lon-pad, lat-pad, lon+pad, lat+pad].join("%2C");
+      map.src = "https://www.openstreetmap.org/export/embed.html?bbox=" + bbox + "&layer=mapnik&marker=" + encodeURIComponent(lat + "," + lon);
+      map.title = "Approximate property location map";
+      map.loading = "lazy";
+      map.referrerPolicy = "no-referrer-when-downgrade";
+      map.style.cssText = "width:100%;height:300px;border:0;border-radius:12px";
+      const directions = el("a", "chat", "GET DIRECTIONS");
+      directions.href = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(lat + "," + lon);
+      directions.target = "_blank";
+      directions.rel = "noopener noreferrer";
+      mapPanel.append(map, directions);
+      left.append(mapPanel);
+    }
+  }
+
   const card = el("aside", "booking-card");
   const firstPrice = property.monthly_rent ?? property.weekly_rate ?? property.nightly_rate;
   const firstSuffix = property.monthly_rent !== null && property.monthly_rent !== undefined ? "/ month" :
