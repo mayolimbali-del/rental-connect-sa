@@ -44,48 +44,11 @@ function addPrice(container, label, value, suffix) {
   container.append(row);
 }
 
-async function getToken() {
-  if (!auth) throw new Error("Sign-in is not available right now.");
-  const result = await auth.token();
-  if (result?.error) throw new Error("Please sign in again.");
-  const token = result?.data?.session?.token || result?.data?.token || result?.token || result?.data?.accessToken || result?.accessToken;
-  if (!token) throw new Error("Please sign in to contact the property owner.");
-  return token;
-}
-
 async function startChat(propertyId, button, notice) {
-  const original = button.textContent;
   button.disabled = true;
-  button.textContent = "Opening secure chat…";
+  button.textContent = "Opening private chat…";
   notice.hidden = true;
-  try {
-    const token = await getToken();
-    const response = await fetch("/api/properties/" + encodeURIComponent(propertyId) + "/conversations", {
-      method: "POST",
-      headers: { Accept: "application/json", Authorization: "Bearer " + token }
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || !data.success || !data.conversation?.id) {
-      throw new Error(data.message || "We could not open a conversation. Please try again.");
-    }
-    window.location.href = "/messages.html?conversation=" + encodeURIComponent(data.conversation.id);
-  } catch (error) {
-    notice.textContent = error.message;
-    notice.hidden = false;
-    button.disabled = false;
-    button.textContent = original;
-    if (/sign in|authentication|unauthorized|\b401\b/i.test(error.message)) {
-      pendingChat = { propertyId, button, notice };
-      notice.textContent = "Please sign in to contact the Property Partner. After sign-in, we will reopen this property's chat.";
-      notice.hidden = false;
-      const signInTrigger = document.createElement("a");
-      signInTrigger.href = "#account";
-      signInTrigger.hidden = true;
-      document.body.append(signInTrigger);
-      signInTrigger.click();
-      signInTrigger.remove();
-    }
-  }
+  window.location.href = "/guest-chat.html?property=" + encodeURIComponent(propertyId);
 }
 
 function render(property) {
@@ -229,7 +192,7 @@ function render(property) {
   const notice = el("div", "notice");
   notice.hidden = true;
   button.addEventListener("click", () => startChat(property.id, button, notice));
-  card.append(button, notice, el("p", "trust", "Your enquiry opens a private conversation linked to this property. Sign in is required to message the Property Partner."));
+  card.append(button, notice, el("p", "trust", "Start a private chat without creating a Tenant account. Only you and this property’s Property Partner can see the conversation."));
   if (property.nightly_rate !== null && property.nightly_rate !== undefined) {
     const stay = el("form", "stay-request");
     stay.style.cssText = "margin-top:18px;padding-top:18px;border-top:1px solid #e5e9ef;display:grid;gap:10px";
