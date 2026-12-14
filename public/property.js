@@ -103,6 +103,7 @@ function render(property) {
   summary.append(facts, el("h2", "", "About this place"), el("p", "description", property.description || "The host has not added a description yet."));
   const amenities = el("div", "amenities");
   if (property.wifi_available === true) amenities.append(el("span", "amenity", "Wi-Fi available"));
+  if (Number(property.min_stay_days) > 1) amenities.append(el("span", "amenity", "Minimum stay: " + Number(property.min_stay_days) + " nights"));
   (Array.isArray(property.meal_options) ? property.meal_options : []).forEach(option => amenities.append(el("span", "amenity", option)));
   if (amenities.childElementCount) summary.append(amenities);
   left.append(gallery, summary);
@@ -141,12 +142,12 @@ function render(property) {
   addPrice(card, "Monthly", property.monthly_rent, "/ month");
   addPrice(card, "Weekly", property.weekly_rate, "/ week");
   addPrice(card, "Nightly", property.nightly_rate, "/ night");
-  const button = el("button", "chat", "CHAT WITH THE OWNER");
+  const button = el("button", "chat", "CHAT WITH PROPERTY PARTNER");
   button.type = "button";
   const notice = el("div", "notice");
   notice.hidden = true;
   button.addEventListener("click", () => startChat(property.id, button, notice));
-  card.append(button, notice, el("p", "trust", "Your enquiry opens a private conversation linked to this property. Sign in is required to message the owner."));
+  card.append(button, notice, el("p", "trust", "Your enquiry opens a private conversation linked to this property. Sign in is required to message the Property Partner."));
   if (property.nightly_rate !== null && property.nightly_rate !== undefined) {
     const stay = el("form", "stay-request");
     stay.style.cssText = "margin-top:18px;padding-top:18px;border-top:1px solid #e5e9ef;display:grid;gap:10px";
@@ -208,6 +209,9 @@ function render(property) {
     stay.addEventListener("submit",async event=>{
       event.preventDefault();
       if(!checkIn.value || !checkOut.value || checkOut.value<=checkIn.value){status.textContent="Please choose a check-out date after check-in.";return;}
+      const requestedNights = Math.round((Date.parse(checkOut.value + "T00:00:00Z") - Date.parse(checkIn.value + "T00:00:00Z")) / 86400000);
+      const minimumNights = Math.max(1, Number(property.min_stay_days) || 1);
+      if (requestedNights < minimumNights) { status.textContent = "This property requires a minimum stay of " + minimumNights + " nights."; return; }
       if (!validateAvailability()) { status.textContent = "Your selected dates include an unavailable day. Please choose different dates."; return; }
       submit.disabled=true;submit.textContent="SENDING REQUEST…";status.textContent="";
       try{
