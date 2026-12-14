@@ -9,7 +9,7 @@
   "theme_color": "#07172f",
   "icons": [
     {
-      "src": "/app-icon.svg",
+      "src": "/launcher-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
