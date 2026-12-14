@@ -75,7 +75,7 @@ listingGrid?.addEventListener("click", async event => {
     button.disabled = false;
     button.textContent = originalText;
     showNotice(button, error.message || "We could not open this conversation. Please try again.");
-    if (/sign in|authentication|unauthorized|\\b401\\b/i.test(error.message)) {
+    if (/sign in|authentication|unauthorized|\b401\b/i.test(error.message)) {
       document.getElementById("chatAuthTrigger")?.click();
     }
   }
