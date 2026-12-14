@@ -169,6 +169,8 @@ function render(property) {
   summary.append(facts, el("h2", "", "About this place"), el("p", "description", property.description || "The host has not added a description yet."));
   const amenities = el("div", "amenities");
   if (property.wifi_available === true) amenities.append(el("span", "amenity", "Wi-Fi available"));
+  if (property.parking_type) amenities.append(el("span", "amenity", "Parking: " + property.parking_type));
+  if (property.parking_description) amenities.append(el("span", "amenity", "Parking details: " + property.parking_description));
   if (Number(property.min_stay_days) > 1) amenities.append(el("span", "amenity", "Minimum stay: " + Number(property.min_stay_days) + " nights"));
   (Array.isArray(property.meal_options) ? property.meal_options : []).forEach(option => amenities.append(el("span", "amenity", option)));
   if (amenities.childElementCount) summary.append(amenities);
