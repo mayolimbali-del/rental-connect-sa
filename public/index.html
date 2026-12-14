@@ -59,8 +59,9 @@
       <form id="searchForm" class="search-grid">
         <div class="field"><label for="location">Where are you going?</label><input id="location" type="search" placeholder="City, suburb or area" maxlength="120"></div>
         <div class="field"><label for="propertyType">Property type</label><select id="propertyType"><option value="">All property types</option><option>Room</option><option>Flat / Studio</option><option>Apartment</option><option>House</option><option>Student Accommodation</option><option>Guesthouses and B&Bs</option><option>Hotels</option><option>Lodges and safari accommodation</option><option>Farm stays</option><option>Resorts</option><option>Country houses</option><option>Houseboats</option><option>Commercial</option></select></div>
-        <div class="field"><label for="period">I'm looking for</label><select id="period"><option value="monthly">Long-term · Monthly</option><option value="weekly">Weekly stay</option><option value="nightly">Holiday · Per night</option></select></div>
+        <div class="field"><label for="period">Stay length</label><select id="period"><option value="monthly">Long-term · Monthly</option><option value="weekly">Weekly stay</option><option value="nightly">Short stay · Per night</option></select></div>
         <div class="field"><label for="budget">Maximum price (ZAR)</label><input id="budget" type="number" min="1" step="1" inputmode="numeric" placeholder="Any budget"></div>
+        <div class="field"><label for="wifiOnly"><input id="wifiOnly" type="checkbox" style="width:auto;margin-right:7px"> Wi-Fi available</label></div>
         <button class="btn btn-dark search-submit" type="submit">Search places</button>
       </form>
     </div></section>
@@ -81,14 +82,14 @@
       <div class="section-head"><div><h2>A clearer way to find your place</h2><p>Simple steps to get your rental journey moving.</p></div></div>
       <div class="steps">
         <article class="step"><div class="step-num">01</div><h3>Discover</h3><p>Search by destination, property type, rental period and budget.</p></article>
-        <article class="step"><div class="step-num">02</div><h3>Connect</h3><p>Explore a listing and make an enquiry with its landlord or host.</p></article>
+        <article class="step"><div class="step-num">02</div><h3>Connect</h3><p>Explore a listing and make an enquiry with its Property Partner.</p></article>
         <article class="step"><div class="step-num">03</div><h3>Move or travel</h3><p>Arrange the next steps directly and make your stay count.</p></article>
       </div>
     </div></section>
 
   </main>
   <footer id="account"><div class="wrap">
-    <div class="footer-grid"><div><div class="footer-title">RENTAL <b>CONNECT</b> SA</div><p>Find a place. Connect with a host.<br>Make it home, wherever you are.</p></div><div><h4>Explore</h4><p><a href="/#properties">Find a place</a><br><a href="/#travellers">Holiday stays</a><br><a href="/#how-it-works">How it works</a></p></div><div><h4>Property owners</h4><p><a href="/become-a-landlord">Want to become a landlord?</a><br><span style="color:#aebbd0">Send a private message to Admin. No sign-in needed.</span></p></div></div>
+    <div class="footer-grid"><div><div class="footer-title">RENTAL <b>CONNECT</b> SA</div><p>Find a place. Connect with a host.<br>Make it home, wherever you are.</p></div><div><h4>Explore</h4><p><a href="/#properties">Find a place</a><br><a href="/#travellers">Holiday stays</a><br><a href="/#how-it-works">How it works</a></p></div><div><h4>Property owners</h4><p><a href="/become-a-landlord">Want to become a Property Partner?</a><br><span style="color:#aebbd0">Send a private message to Admin. No sign-in needed.</span></p></div></div>
     <div class="footer-bottom">© <span id="year"></span> RENTAL CONNECT SA. All rights reserved. &nbsp;·&nbsp; Prices displayed in South African Rand (ZAR).</div>
   </div></footer>
   <script>
@@ -145,10 +146,12 @@
       const type = document.getElementById("propertyType").value;
       const period = document.getElementById("period").value;
       const budget = document.getElementById("budget").value.trim();
+      const wifiOnly = document.getElementById("wifiOnly").checked;
       const params = new URLSearchParams({ period });
       if (location) params.set("location", location);
       if (type) params.set("type", type);
       if (budget) params.set("maxPrice", budget);
+      if (wifiOnly) params.set("wifiOnly", "true");
 
       listingStatus.textContent = "Searching available places…";
       listingGrid.innerHTML = '<div class="empty"><strong>Searching…</strong><p>Loading matching listings.</p></div>';
