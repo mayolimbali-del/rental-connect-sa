@@ -102,6 +102,7 @@ function render(property) {
   if (property.max_guests) facts.append(el("span", "", "♧  Up to " + property.max_guests + " guests"));
   summary.append(facts, el("h2", "", "About this place"), el("p", "description", property.description || "The host has not added a description yet."));
   const amenities = el("div", "amenities");
+  if (property.wifi_available === true) amenities.append(el("span", "amenity", "Wi-Fi available"));
   (Array.isArray(property.meal_options) ? property.meal_options : []).forEach(option => amenities.append(el("span", "amenity", option)));
   if (amenities.childElementCount) summary.append(amenities);
   left.append(gallery, summary);
