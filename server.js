@@ -2063,6 +2063,10 @@ app.get("/api/properties/:id", async (req, res, next) => {
               p.wifi_available,
               COALESCE(p.public_location_enabled, FALSE) AS public_location_enabled,
               CASE WHEN COALESCE(p.public_location_enabled, FALSE)
+                   THEN p.street_address
+                   ELSE NULL
+              END AS street_address,
+              CASE WHEN COALESCE(p.public_location_enabled, FALSE)
                    THEN p.latitude
                    ELSE ROUND(p.latitude::numeric, 3)
               END AS latitude,
