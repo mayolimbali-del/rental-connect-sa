@@ -74,7 +74,7 @@ function getS3Client() {
 }
 
 // Generate temporary private image URL
-async function createPhotoUrl(objectKey) {
+async function createPhotoUrl(objectKey, expiresIn = 300) {
   if (!objectKey) return null;
 
   const command = new GetObjectCommand({
@@ -85,7 +85,7 @@ async function createPhotoUrl(objectKey) {
   return getSignedUrl(
     getS3Client(),
     command,
-    { expiresIn: 300 }
+    { expiresIn }
   );
 }
 
@@ -1212,7 +1212,7 @@ app.get(
       const photos = await Promise.all(
         mediaResult.rows.map(async photo => ({
           ...photo,
-          photo_url: await createPhotoUrl(photo.media_url)
+          photo_url: await createPhotoUrl(photo.media_url, 3600)
         }))
       );
 
@@ -1477,7 +1477,7 @@ app.put(
         })
       );
 
-      const photoUrl = await createPhotoUrl(newObjectKey);
+      const photoUrl = await createPhotoUrl(newObjectKey, 3600);
 
       const updateResult = await pool.query(
         `UPDATE public.property_media
@@ -1645,7 +1645,7 @@ app.post(
         ]
       );
 
-      const photoUrl = await createPhotoUrl(newObjectKey);
+      const photoUrl = await createPhotoUrl(newObjectKey, 3600);
 
       return res.status(201).json({
         success: true,
@@ -2027,7 +2027,7 @@ app.get("/api/properties", async (req, res, next) => {
       photosByProperty = Object.fromEntries(
         await Promise.all(mediaResult.rows.map(async photo => [
           photo.property_id,
-          await createPhotoUrl(photo.media_url)
+          await createPhotoUrl(photo.media_url, 3600)
     ]))
       );
     }
@@ -2091,7 +2091,7 @@ app.get("/api/properties/:id", async (req, res, next) => {
        ORDER BY display_order ASC, created_at ASC LIMIT 12`,
       [property.id]
     );
-    const photos = await Promise.all(media.rows.map(item => createPhotoUrl(item.media_url)));
+    const photos = await Promise.all(media.rows.map(item => createPhotoUrl(item.media_url, 3600)));
     return res.json({ success: true, property: { ...property, photos, photo_url: photos[0] || null }, currency: "ZAR" });
   } catch (error) {
     next(error);
