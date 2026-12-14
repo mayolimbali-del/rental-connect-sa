@@ -2057,6 +2057,7 @@ app.get("/api/properties/:id", async (req, res, next) => {
       `SELECT p.id, p.title, p.description, p.property_type,
               p.monthly_rent, p.weekly_rate, p.nightly_rate,
               p.bedrooms, p.bathrooms, p.parking_spaces,
+              p.parking_type, p.parking_description,
               p.suburb, p.city, p.province, p.max_guests,
               p.meal_options,
               p.min_stay_days,
