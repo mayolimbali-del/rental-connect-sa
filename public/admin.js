@@ -37,6 +37,15 @@ $("landlordMessagesRows").addEventListener("change",async e=>{
  const select=e.target.closest("select[data-contact-id]");if(!select)return;
  const row=landlordMessages.find(x=>String(x.id)===select.dataset.contactId),previous=row?.status;
  select.disabled=true;
- try{await api("/api/admin/landlord-contact-messages/"+select.dataset.contactId+"/status",{method:"PATCH",body:JSON.stringify({status:select.value})});if(row)row.status=select.value;renderLandlordMessages();message("Prospective Property Partner enquiry review status updated.");}
- catch(err){select.value=previous||"new";select.disabled=false;message(err.message);}
+ try{
+  await api("/api/admin/landlord-contact-messages/"+select.dataset.contactId+"/status",{method:"PATCH",body:JSON.stringify({status:select.value})});
+  if(select.value==="rejected"){
+   await api("/api/admin/landlord-contact-messages/"+select.dataset.contactId,{method:"DELETE"});
+   landlordMessages=landlordMessages.filter(x=>String(x.id)!==select.dataset.contactId);
+   renderLandlordMessages();
+   message("Rejected enquiry deleted. The person's tenant account and any separate account access remain unchanged.");
+   return;
+  }
+  if(row)row.status=select.value;renderLandlordMessages();message("Prospective Property Partner enquiry review status updated.");
+ }catch(err){if(select.isConnected){select.value=previous||"new";select.disabled=false;}message(err.message);}
 });
