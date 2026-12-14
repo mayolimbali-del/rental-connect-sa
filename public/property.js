@@ -86,9 +86,41 @@ function render(property) {
   const gallery = el("section", "gallery");
   const galleryPhotos = photos.length ? photos : (property.photo_url ? [property.photo_url] : []);
   if (galleryPhotos.length) {
-    galleryPhotos.forEach((url, index) => addPhoto(gallery, url, index));
+    const main = el("div", "gallery-main");
+    const mainImage = document.createElement("img");
+    mainImage.src = galleryPhotos[0];
+    mainImage.alt = "Property photograph 1";
+    mainImage.loading = "eager";
+    main.append(mainImage);
+    gallery.append(main);
+    if (galleryPhotos.length > 1) {
+      const thumbnails = el("div", "gallery-thumbnails");
+      galleryPhotos.forEach((url, index) => {
+        const thumb = document.createElement("button");
+        thumb.type = "button";
+        thumb.className = "gallery-thumb";
+        thumb.setAttribute("aria-label", "Show property photograph " + (index + 1));
+        thumb.setAttribute("aria-pressed", index === 0 ? "true" : "false");
+        const image = document.createElement("img");
+        image.src = url;
+        image.alt = "";
+        image.loading = "lazy";
+        thumb.append(image);
+        thumb.addEventListener("click", () => {
+          mainImage.src = url;
+          mainImage.alt = "Property photograph " + (index + 1);
+          thumbnails.querySelectorAll(".gallery-thumb").forEach((button, buttonIndex) => {
+            button.setAttribute("aria-pressed", buttonIndex === index ? "true" : "false");
+          });
+        });
+        thumbnails.append(thumb);
+      });
+      gallery.append(thumbnails);
+    }
   } else {
-    addPhoto(gallery, null, 0);
+    const main = el("div", "gallery-main");
+    main.textContent = "⌂";
+    gallery.append(main);
   }
   const crumb = el("div", "crumb");
   const back = el("a", "", "All properties");
