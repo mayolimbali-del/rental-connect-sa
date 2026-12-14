@@ -1703,11 +1703,14 @@ app.post(
           parking_type,
           parking_description,
           meal_options,
-          max_guests
+          max_guests,
+          latitude,
+          longitude
         )
         VALUES (
           $1, $2, $3, $4, $5, $6, $7, $8, $9,
-          $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20
+          $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+          $21, $22
         )
         RETURNING *`,
         [
@@ -1730,7 +1733,9 @@ app.post(
           property.parking_type,
           property.parking_description,
           property.meal_options,
-          property.max_guests
+          property.max_guests,
+          property.latitude,
+          property.longitude
         ]
       );
 
@@ -1795,9 +1800,11 @@ app.put(
            parking_description = $17,
            meal_options = $18,
 max_guests = $19,
-updated_at = NOW()
-         WHERE id = $20
-  AND landlord_id = $21
+           latitude = $20,
+           longitude = $21,
+           updated_at = NOW()
+         WHERE id = $22
+  AND landlord_id = $23
          RETURNING *`,
         [
           property.title,
@@ -1819,6 +1826,8 @@ updated_at = NOW()
           property.parking_description,
           property.meal_options,
 property.max_guests,
+property.latitude,
+property.longitude,
 req.params.id,
 req.landlord.user_id
         ]
@@ -2014,7 +2023,10 @@ app.get("/api/properties/:id", async (req, res, next) => {
               p.monthly_rent, p.weekly_rate, p.nightly_rate,
               p.bedrooms, p.bathrooms, p.parking_spaces,
               p.suburb, p.city, p.province, p.max_guests,
-              p.meal_options, p.created_at
+              p.meal_options,
+              ROUND(p.latitude::numeric, 3) AS latitude,
+              ROUND(p.longitude::numeric, 3) AS longitude,
+              p.created_at
        FROM public.properties p
        WHERE p.id = $1
          AND LOWER(COALESCE(p.listing_status, '')) = 'published'
