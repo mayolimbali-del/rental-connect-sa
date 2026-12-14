@@ -1973,6 +1973,7 @@ app.get("/api/properties", async (req, res, next) => {
          p.bedrooms,
          p.bathrooms,
          p.parking_spaces,
+         p.parking_type,
          p.suburb,
          p.city,
          p.province,
