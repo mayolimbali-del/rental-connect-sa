@@ -2414,6 +2414,76 @@ app.patch("/api/admin/properties/:id/status", requireOwnerAdmin, async (req, res
   } catch (error) { next(error); }
 });
 
+app.get("/api/admin/property-partners", requireOwnerAdmin, async (req, res, next) => {
+  try {
+    const result = await pool.query(
+      `SELECT u.id, u.full_name, u.email, lp.business_name, lp.account_type
+       FROM public.users u
+       INNER JOIN public.landlord_profiles lp ON lp.user_id = u.id
+       WHERE u.role = 'landlord'
+         AND u.account_status = 'active'
+         AND lp.verification_status = 'verified'
+       ORDER BY u.full_name ASC`
+    );
+    return res.json({ success: true, partners: result.rows });
+  } catch (error) { next(error); }
+});
+
+// Remove only the Property Partner role. Keep the member as an active tenant,
+// retain their profile/history, and immediately unpublish every owned property.
+app.delete("/api/admin/property-partners/:id", requireOwnerAdmin, async (req, res, next) => {
+  if (!isValidUuid(req.params.id)) return res.status(400).json({ success: false, message: "Invalid Property Partner ID." });
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const partner = await client.query(
+      `UPDATE public.users
+       SET role = 'tenant', updated_at = NOW()
+       WHERE id = $1 AND role = 'landlord' AND account_status = 'active'
+       RETURNING id, full_name, email, role, account_status`,
+      [req.params.id]
+    );
+    if (!partner.rowCount) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ success: false, message: "Active Property Partner not found." });
+    }
+    await client.query(
+      `UPDATE public.landlord_profiles
+       SET verification_status = 'rejected'
+       WHERE user_id = $1`,
+      [req.params.id]
+    );
+    const properties = await client.query(
+      `UPDATE public.properties
+       SET listing_status = 'removed', updated_at = NOW()
+       WHERE landlord_id = $1 AND listing_status <> 'removed'
+       RETURNING id`,
+      [req.params.id]
+    );
+    await client.query("COMMIT");
+    await recordAdminAudit(
+      "property_partner_removed",
+      "property_partner",
+      partner.rows[0].id,
+      "Property Partner role removed; tenant account retained and all property listings unpublished.",
+      { role: "tenant", properties_removed: properties.rowCount }
+    );
+    return res.json({
+      success: true,
+      message: "Property Partner access removed. Tenant account retained; all properties removed from public listings.",
+      partner: partner.rows[0],
+      properties_removed: properties.rowCount
+    });
+  } catch (error) {
+    try { await client.query("ROLLBACK"); } catch (rollbackError) {
+      console.error("Property Partner removal rollback failed:", rollbackError.message);
+    }
+    next(error);
+  } finally {
+    client.release();
+  }
+});
+
 app.get("/api/admin/landlord-applications", requireOwnerAdmin, async (req, res, next) => {
   try {
     const result = await pool.query("SELECT u.id, u.full_name, u.email, u.created_at, lp.account_type, lp.business_name, lp.verification_status FROM public.users u INNER JOIN public.landlord_profiles lp ON lp.user_id = u.id WHERE u.role = 'landlord' AND u.account_status = 'active' AND lp.verification_status IN ('pending', 'unverified') ORDER BY u.created_at ASC LIMIT 100");
