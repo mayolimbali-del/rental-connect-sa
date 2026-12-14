@@ -28,7 +28,9 @@ module.exports = defineConfig({
           __dirname,
           "public/tenant-dashboard.html"
         ),
-        adminDashboard: path.resolve(__dirname, "public/admin.html")
+        adminDashboard: path.resolve(__dirname, "public/admin.html"),
+        guestChat: path.resolve(__dirname, "public/guest-chat.html"),
+        propertyPartnerMessages: path.resolve(__dirname, "public/property-partner-messages.html")
       }
     }
   }
