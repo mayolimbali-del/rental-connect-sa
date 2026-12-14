@@ -102,10 +102,20 @@ function render(property) {
     enlargedImage.alt = "Enlarged property photograph 1";
     viewer.append(closeViewer, enlargedImage);
     document.body.append(viewer);
-    main.addEventListener("click", () => {
+    main.setAttribute("role", "button");
+    main.setAttribute("tabindex", "0");
+    main.setAttribute("aria-label", "Enlarge selected property photograph");
+    const openViewer = () => {
       enlargedImage.src = mainImage.src;
       enlargedImage.alt = mainImage.alt;
       if (typeof viewer.showModal === "function") viewer.showModal();
+    };
+    main.addEventListener("click", openViewer);
+    main.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openViewer();
+      }
     });
     closeViewer.addEventListener("click", () => viewer.close());
     viewer.addEventListener("click", event => {
