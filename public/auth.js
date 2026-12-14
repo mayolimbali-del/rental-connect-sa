@@ -15,7 +15,7 @@ async function getAuthToken() {
 
 const result = await auth.token();
 
-console.log("Neon Auth token response:", result);
+// Never log authentication responses or bearer tokens.
 
 if (result.error) {
   throw new Error("Could not retrieve your authentication token.");
@@ -32,16 +32,28 @@ if (!token) {
   console.error("Token response did not contain a recognised token.");
   throw new Error("No authentication token was returned.");
 }
-const tokenPayload = JSON.parse(
-  atob(token.split(".")[1])
-);
-
-console.log("Neon Auth token issuer:", tokenPayload.iss);
 return token;
 }
 let currentMode = "signin";
 let currentEmail = "";
+let currentFullName = "";
+let requestedAccountRole = "tenant";
+let requestedLandlordType = "individual";
 let pendingPassword = "";
+const LANDLORD_SIGNUP_INTENT_KEY = "rcsa_landlord_signup_intent";
+try {
+  const savedIntent = JSON.parse(sessionStorage.getItem(LANDLORD_SIGNUP_INTENT_KEY) || "null");
+  if (savedIntent && typeof savedIntent === "object") {
+    currentEmail = typeof savedIntent.email === "string" ? savedIntent.email : "";
+    currentFullName = typeof savedIntent.fullName === "string" ? savedIntent.fullName : "";
+    requestedAccountRole = savedIntent.role === "landlord" ? "landlord" : "tenant";
+    requestedLandlordType = ["individual", "agency"].includes(savedIntent.accountType)
+      ? savedIntent.accountType
+      : "individual";
+  }
+} catch (error) {
+  console.warn("Could not restore signup details:", error.message);
+}
 
 const styles = `
 #rc-auth-overlay {
@@ -86,6 +98,23 @@ const styles = `
   background: #fff;
   color: #111;
   font-size: 15px;
+}
+#rc-auth-box select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 13px;
+  margin: 8px 0;
+  border: 1px solid #555;
+  border-radius: 6px;
+  background: #fff;
+  color: #111;
+  font-size: 15px;
+}
+#rc-auth-role-help {
+  margin: 2px 0 8px;
+  color: #cbd5e1;
+  font-size: 12px;
+  text-align: left;
 }
 #rc-auth-box button {
   cursor: pointer;
@@ -183,7 +212,23 @@ function renderAuth(mode = "signin") {
       <form id="rc-auth-form">
         ${
           mode === "signup"
-            ? '<input id="rc-auth-name" type="text" placeholder="Full name" autocomplete="name" required minlength="2">'
+            ? `
+              <input id="rc-auth-name" type="text" placeholder="Full name" autocomplete="name" required minlength="2">
+              <label for="rc-auth-role" style="display:block;text-align:left;color:#f8fafc;margin-top:8px;">I want to join as</label>
+              <select id="rc-auth-role" required>
+                <option value="tenant">Tenant / Guest — find accommodation</option>
+                <option value="landlord">Apply as Property Partner</option>
+              </select>
+              <p id="rc-auth-role-help">You can contact property owners and manage your rental enquiries.</p>
+              <div id="rc-landlord-type-wrap" hidden>
+                <label for="rc-landlord-type" style="display:block;text-align:left;color:#f8fafc;margin-top:8px;">Property Partner account type</label>
+                <select id="rc-landlord-type">
+                  <option value="individual">Individual owner</option>
+                  <option value="agency">Property agency</option>
+                </select>
+                <p id="rc-landlord-verification-help">Your application will be reviewed by the RENTAL CONNECT SA administrator before Property Partner access is activated.</p>
+              </div>
+            `
             : ""
         }
 
@@ -226,6 +271,14 @@ function renderAuth(mode = "signin") {
     .addEventListener("click", () => {
       renderAuth(currentMode === "signin" ? "signup" : "signin");
     });
+
+  const roleSelect = document.getElementById("rc-auth-role");
+  const landlordTypeWrap = document.getElementById("rc-landlord-type-wrap");
+  if (roleSelect && landlordTypeWrap) {
+    roleSelect.addEventListener("change", () => {
+      landlordTypeWrap.hidden = roleSelect.value !== "landlord";
+    });
+  }
   const forgotButton = document.getElementById("rc-auth-forgot");
 
   if (forgotButton) {
@@ -357,14 +410,52 @@ async function handleVerification(event) {
         );
       }
 
-      pendingPassword = "";
+      const token = await getAuthToken();
+      const accountResponse = await fetch("/api/account/ensure", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          full_name: currentFullName,
+          role: requestedAccountRole,
+          account_type: requestedLandlordType
+        })
+      });
+      const accountData = await accountResponse.json();
+      if (!accountResponse.ok || !accountData.success) {
+        throw new Error(accountData.message || "Your account could not be prepared.");
+      }
 
-      showMessage("Email verified. You can now sign in.");
+      let finalAccount = accountData.account;
+      if (requestedAccountRole === "landlord" && finalAccount?.role !== "landlord") {
+        const applicationResponse = await fetch("/api/landlord/apply", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ account_type: requestedLandlordType })
+        });
+        const applicationData = await applicationResponse.json();
+        if (!applicationResponse.ok || !applicationData.success) {
+          throw new Error(applicationData.message || "Your Property Partner application could not be submitted.");
+        }
+        finalAccount = applicationData.account;
+      }
+
+      pendingPassword = "";
+      try { sessionStorage.removeItem(LANDLORD_SIGNUP_INTENT_KEY); } catch {}
+      await updateAuthNavigation();
+      showMessage(finalAccount?.role === "landlord"
+        ? "Email verified. Your Property Partner application is submitted and is pending Admin approval."
+        : "Email verified. Your tenant account is ready.");
     } else {
-      showMessage("Email verified. Please sign in.");
+      showMessage("Email verified. Please sign in with this same email and password to finish setting up your account.");
     }
 
-    setTimeout(() => renderAuth("signin"), 1800);
+    setTimeout(() => { closeAuth(); window.location.reload(); }, 1800);
 
   } catch (error) {
     console.error("Email verification error:", error);
@@ -388,7 +479,6 @@ function renderPasswordReset() {
           id="rc-reset-email"
           type="email"
           placeholder="Email address"
-          value="${currentEmail}"
           autocomplete="email"
           required
         >
@@ -435,6 +525,9 @@ function renderPasswordReset() {
     </div>
   `);
 
+  // Set user-provided email as a DOM property, never inside an HTML string.
+  document.getElementById("rc-reset-email").value = currentEmail;
+
   document.getElementById("rc-reset-back")
     .addEventListener("click", () => renderAuth("signin"));
 
@@ -458,7 +551,7 @@ async function sendPasswordResetCode() {
   }
 
   try {
-    const result = await auth.emailOtp.requestPasswordReset({ email });
+    const result = await auth.forgetPassword.emailOtp({ email });
 
     if (result?.error) {
       throw new Error(result.error.message || "Could not send reset code.");
@@ -540,6 +633,24 @@ async function handleSubmit(event) {
 
     if (currentMode === "signup") {
       const name = document.getElementById("rc-auth-name").value.trim();
+      currentFullName = name;
+      requestedAccountRole = document.getElementById("rc-auth-role").value === "landlord"
+        ? "landlord"
+        : "tenant";
+      requestedLandlordType = requestedAccountRole === "landlord"
+        ? (document.getElementById("rc-landlord-type").value || "individual")
+        : "individual";
+
+      try {
+        sessionStorage.setItem(LANDLORD_SIGNUP_INTENT_KEY, JSON.stringify({
+          email: currentEmail,
+          fullName: currentFullName,
+          role: requestedAccountRole,
+          accountType: requestedLandlordType
+        }));
+      } catch (storageError) {
+        console.warn("Could not save signup details for verification:", storageError.message);
+      }
 
       result = await auth.signUp.email({
         name,
@@ -574,33 +685,108 @@ async function handleSubmit(event) {
 
         try {
           const token = await getAuthToken();
-
-          const response = await fetch("/api/landlord/me", {
-            method: "GET",
+          const accountResponse = await fetch("/api/account/ensure", {
+            method: "POST",
             headers: {
+              "Content-Type": "application/json",
               Authorization: `Bearer ${token}`
-            }
+            },
+            body: JSON.stringify({
+              full_name: session.user.name || session.user.full_name || session.user.displayName || currentFullName || "",
+              email: session.user.email || currentEmail
+            })
           });
-
-          const data = await response.json();
-
-          if (!response.ok) {
-            throw new Error(data.message || "Landlord verification failed.");
+          const accountData = await accountResponse.json();
+          if (!accountResponse.ok || !accountData.success) {
+            throw new Error(accountData.message || "Your account could not be prepared.");
           }
 
-          console.log("Landlord account verified:", data.landlord);
-
-          showMessage("Welcome! Your landlord account is verified.");
-
-          setTimeout(closeAuth, 1800);
-
-        } catch (verificationError) {
-          console.error("Landlord verification error:", verificationError);
-
-          showMessage(
-            verificationError.message || "Could not verify your landlord account."
-          );
-
+          await updateAuthNavigation();
+          const role = accountData.account?.role;
+          if (window.location.search.includes("landlord-login=1")) {
+            const statusToken = await getAuthToken();
+            const statusResponse = await fetch("/api/landlord/login-status", {
+              headers: { Authorization: `Bearer ${statusToken}` }
+            });
+            const landlordStatus = await statusResponse.json();
+            if (!statusResponse.ok || !landlordStatus.success) {
+              throw new Error(landlordStatus.message || "We could not verify this Property Partner account.");
+            }
+            if (!landlordStatus.isLandlord) {
+              showMessage("This email is currently set up as a tenant account. You can submit a Property Partner application for Admin review.");
+              let applyButton = document.getElementById("rc-submit-landlord-application");
+              if (!applyButton) {
+                applyButton = document.createElement("button");
+                applyButton.id = "rc-submit-landlord-application";
+                applyButton.type = "button";
+                applyButton.textContent = "SUBMIT PROPERTY PARTNER APPLICATION";
+                applyButton.style.cssText = "width:100%;margin-top:12px;background:#d6ad55;color:#101010;";
+                document.getElementById("rc-auth-box")?.appendChild(applyButton);
+                applyButton.addEventListener("click", async () => {
+                  const feedbackId = "rc-landlord-application-feedback";
+                  let feedback = document.getElementById(feedbackId);
+                  if (!feedback) {
+                    feedback = document.createElement("div");
+                    feedback.id = feedbackId;
+                    feedback.setAttribute("role", "alert");
+                    feedback.style.cssText = "display:block!important;visibility:visible!important;color:#fff;background:#263449;border:1px solid #d6ad55;border-radius:6px;padding:12px;margin-top:12px;font-size:14px;line-height:1.5;text-align:center;overflow-wrap:anywhere;";
+                    applyButton.insertAdjacentElement("afterend", feedback);
+                  }
+                  feedback.textContent = "Submitting your Property Partner application. Please wait...";
+                  applyButton.disabled = true;
+                  applyButton.textContent = "SUBMITTING...";
+                  try {
+                    const applicationToken = await getAuthToken();
+                    const applicationResponse = await fetch("/api/landlord/apply", {
+                      method: "POST",
+                      headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${applicationToken}`
+                      },
+                      body: JSON.stringify({ account_type: "individual" })
+                    });
+                    const responseText = await applicationResponse.text();
+                    let applicationData = {};
+                    try { applicationData = responseText ? JSON.parse(responseText) : {}; }
+                    catch { throw new Error(`The server returned an unreadable response (HTTP ${applicationResponse.status}). Please try again.`); }
+                    if (!applicationResponse.ok || !applicationData.success) {
+                      throw new Error(applicationData.message || `Your application could not be submitted (HTTP ${applicationResponse.status}).`);
+                    }
+                    feedback.style.background = "#16432d";
+                    feedback.textContent = "Your Property Partner application has been submitted. Admin must approve it before you can use the Property Partner dashboard.";
+                    applyButton.remove();
+                    button.disabled = false;
+                    button.textContent = "SIGN IN";
+                  } catch (applicationError) {
+                    console.error("Property Partner application submission failed:", applicationError);
+                    feedback.style.background = "#652b2b";
+                    feedback.textContent = applicationError?.message || "The application could not be submitted. Please try again.";
+                    applyButton.disabled = false;
+                    applyButton.textContent = "SUBMIT PROPERTY PARTNER APPLICATION";
+                  }
+                });
+              }
+              button.disabled = false;
+              button.textContent = "SIGN IN";
+              return;
+            }
+            if (!landlordStatus.approved) {
+              showMessage("Your Property Partner account is signed in, but Admin approval is still pending. You will be able to open the Property Partner dashboard once approved.");
+              button.disabled = false;
+              button.textContent = "SIGN IN";
+              return;
+            }
+            showMessage("Welcome back! Opening your Property Partner dashboard...");
+            setTimeout(() => { window.location.href = "/landlord/dashboard"; }, 900);
+          } else {
+            showMessage(role === "landlord"
+              ? "Welcome back! Your Property Partner dashboard is ready."
+              : "Welcome! Your account is ready. You can now contact property owners.");
+            setTimeout(() => { closeAuth(); window.dispatchEvent(new Event("rentalconnect:authenticated")); }, 1600);
+          }
+        } catch (accountError) {
+          console.error("Account setup error:", accountError);
+          showMessage(accountError.message || "Your account could not be prepared.");
           button.disabled = false;
           button.textContent = "SIGN IN";
         }
@@ -642,7 +828,9 @@ async function handleSubmit(event) {
 async function updateAuthNavigation() {
   if (!auth) return;
 
-  const navButton = document.querySelector("nav a.nav-button");
+  const navButton = document.getElementById("sessionSignOut");
+  const messagesNav = document.getElementById("messagesNav");
+  const dashboardNav = document.getElementById("dashboardNav");
   const listPropertyBtn = document.getElementById("listPropertyBtn");
   const landlordJoinBtn = document.getElementById("landlordJoinBtn");
 
@@ -650,36 +838,65 @@ async function updateAuthNavigation() {
     const sessionResult = await auth.getSession();
     const session = sessionResult?.data ?? sessionResult;
     const isSignedIn = Boolean(session?.user);
+    let accountRole = "";
+
+    if (isSignedIn) {
+      try {
+        const token = await getAuthToken();
+        const accountResponse = await fetch("/api/account/me", {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        });
+        if (accountResponse.ok) {
+          const accountData = await accountResponse.json();
+          accountRole = accountData.account?.role || "";
+        }
+      } catch (accountError) {
+        console.warn("Could not load account role for navigation:", accountError.message);
+      }
+    }
 
     if (isSignedIn) {
       if (navButton) {
+        navButton.hidden = false;
         navButton.textContent = "Sign Out";
         navButton.href = "#signout";
       }
+      if (messagesNav) messagesNav.hidden = false;
+      if (dashboardNav) {
+        dashboardNav.hidden = false;
+        dashboardNav.textContent = accountRole === "admin" ? "Admin dashboard" : accountRole === "landlord" ? "Property Partner dashboard" : "Tenant dashboard";
+        dashboardNav.href = accountRole === "admin" ? "/admin" : accountRole === "landlord" ? "/landlord/dashboard" : "/tenant/dashboard";
+      }
 
       if (listPropertyBtn) {
-        listPropertyBtn.textContent = "Go to Landlord Dashboard";
-        listPropertyBtn.href = "/landlord-dashboard.html";
+        listPropertyBtn.textContent = accountRole === "admin" ? "Open Admin Dashboard" : accountRole === "landlord" ? "Go to Property Partner Dashboard" : "My Tenant Dashboard";
+        listPropertyBtn.href = accountRole === "admin" ? "/admin" : accountRole === "landlord" ? "/landlord/dashboard" : "/tenant/dashboard";
       }
 
       if (landlordJoinBtn) {
-        landlordJoinBtn.textContent = "Go to Landlord Dashboard";
-        landlordJoinBtn.href = "/landlord-dashboard.html";
+        landlordJoinBtn.textContent = accountRole === "admin" ? "Open Admin Dashboard" : accountRole === "landlord" ? "Go to Property Partner Dashboard" : "Apply to become a Property Partner";
+        landlordJoinBtn.href = accountRole === "admin" ? "/admin" : accountRole === "landlord" ? "/landlord/dashboard" : "/landlord";
       }
     } else {
       if (navButton) {
-        navButton.textContent = "Sign In";
+        navButton.hidden = true;
+        navButton.textContent = "Sign Out";
         navButton.href = "#account";
       }
+      if (messagesNav) messagesNav.hidden = true;
+      if (dashboardNav) dashboardNav.hidden = true;
 
       if (listPropertyBtn) {
         listPropertyBtn.textContent = "List Your Property";
-        listPropertyBtn.href = "#landlords";
+        listPropertyBtn.href = "/landlord";
       }
 
       if (landlordJoinBtn) {
-        landlordJoinBtn.textContent = "Join as a Landlord";
-        landlordJoinBtn.href = "#account";
+        landlordJoinBtn.textContent = "Join as a Property Partner";
+        landlordJoinBtn.href = "/landlord";
       }
     }
   } catch (error) {
@@ -713,8 +930,7 @@ document.addEventListener("click", async (event) => {
     href === "#account" ||
     href === "#landlords" ||
     text.includes("sign in") ||
-    text.includes("join as a landlord") ||
-    text.includes("list your property")
+    text.includes("join as a Property Partner")
   ) {
     event.preventDefault();
 
@@ -724,6 +940,17 @@ document.addEventListener("click", async (event) => {
 });
 
 updateAuthNavigation();
-
+const authQuery = new URLSearchParams(window.location.search);
+if (authQuery.get("landlord-login") === "1") {
+  requestedAccountRole = "landlord";
+  renderAuth("signin");
+} else if (authQuery.get("role") === "landlord") {
+  requestedAccountRole = "landlord";
+  renderAuth("signup");
+  const roleSelect = document.getElementById("rc-auth-role");
+  const landlordTypeWrap = document.getElementById("rc-landlord-type-wrap");
+  if (roleSelect) roleSelect.value = "landlord";
+  if (landlordTypeWrap) landlordTypeWrap.hidden = false;
+}
 console.log("Rental Connect SA authentication interface loaded.");
 
