@@ -404,6 +404,7 @@ function prepareProperty(body) {
   const nightlyRate = number(body.nightly_rate, null);
   const weeklyRate = number(body.weekly_rate, null);
   const deposit = number(body.deposit, 0);
+  const minStayDays = number(body.min_stay_days, 1);
 
   const bedrooms = number(body.bedrooms, 0);
   const bathrooms = number(body.bathrooms, 0);
@@ -515,6 +516,10 @@ const mealOptions = Array.isArray(body.meal_options)
       error: "Please select only one price period: monthly, weekly or nightly."
     };
   }
+  if (!Number.isInteger(minStayDays) || minStayDays < 1 || minStayDays > 365) {
+    return { error: "Minimum stay must be between 1 and 365 days." };
+  }
+
   if (!Number.isFinite(deposit) || deposit < 0) {
     return { error: "Please enter a valid deposit amount." };
   }
@@ -583,6 +588,7 @@ deposit,
       latitude,
       longitude,
       wifi_available: body.wifi_available === true,
+      min_stay_days: minStayDays,
       status
     }
   };
@@ -1707,12 +1713,13 @@ app.post(
           max_guests,
           latitude,
           longitude,
-          wifi_available
+          wifi_available,
+          min_stay_days
         )
         VALUES (
           $1, $2, $3, $4, $5, $6, $7, $8, $9,
           $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-          $21, $22, $23
+          $21, $22, $23, $24
         )
         RETURNING *`,
         [
@@ -1738,7 +1745,8 @@ app.post(
           property.max_guests,
           property.latitude,
           property.longitude,
-          property.wifi_available
+          property.wifi_available,
+          property.min_stay_days
         ]
       );
 
@@ -1806,9 +1814,10 @@ max_guests = $19,
            latitude = $20,
            longitude = $21,
            wifi_available = $22,
+           min_stay_days = $23,
            updated_at = NOW()
-         WHERE id = $23
-  AND landlord_id = $24
+         WHERE id = $24
+  AND landlord_id = $25
          RETURNING *`,
         [
           property.title,
@@ -1833,6 +1842,7 @@ property.max_guests,
 property.latitude,
 property.longitude,
 property.wifi_available,
+property.min_stay_days,
 req.params.id,
 req.landlord.user_id
         ]
@@ -1922,6 +1932,8 @@ app.get("/api/properties", async (req, res, next) => {
       });
     }
 
+    const wifiOnly = req.query.wifiOnly === "true";
+
     const rawMaxPrice = req.query.maxPrice;
     const maxPrice = rawMaxPrice === undefined || rawMaxPrice === ""
       ? null
@@ -1943,6 +1955,8 @@ app.get("/api/properties", async (req, res, next) => {
          p.monthly_rent,
          p.weekly_rate,
          p.nightly_rate,
+         p.min_stay_days,
+         p.wifi_available,
          p.bedrooms,
          p.bathrooms,
          p.parking_spaces,
@@ -1960,6 +1974,7 @@ app.get("/api/properties", async (req, res, next) => {
              ILIKE '%' || $1 || '%'
          )
          AND ($2::text = '' OR p.property_type = $2)
+         AND (NOT $5::boolean OR p.wifi_available = TRUE)
          AND (
            CASE $3::text
              WHEN 'monthly' THEN p.monthly_rent
@@ -1977,7 +1992,7 @@ app.get("/api/properties", async (req, res, next) => {
          )
        ORDER BY p.created_at DESC
        LIMIT 24`,
-      [location, propertyType, period, maxPrice]
+      [location, propertyType, period, maxPrice, wifiOnly]
     );
 
     const propertyIds = result.rows.map(property => property.id);
@@ -2029,7 +2044,8 @@ app.get("/api/properties/:id", async (req, res, next) => {
               p.bedrooms, p.bathrooms, p.parking_spaces,
               p.suburb, p.city, p.province, p.max_guests,
               p.meal_options,
-               p.wifi_available,
+              p.min_stay_days,
+              p.wifi_available,
               ROUND(p.latitude::numeric, 3) AS latitude,
               ROUND(p.longitude::numeric, 3) AS longitude,
               p.created_at
@@ -2520,7 +2536,7 @@ app.post("/api/properties/:id/stay-requests", requireAuth, async (req, res, next
     if (!user || !["tenant", "landlord"].includes(user.role)) return res.status(403).json({ success: false, message: "Please sign in with a tenant or guest account to request a stay." });
     const result = await pool.query(
       `WITH target AS (
-         SELECT p.id, p.landlord_id, p.max_guests
+         SELECT p.id, p.landlord_id, p.max_guests, COALESCE(p.min_stay_days, 1) AS min_stay_days
          FROM public.properties p
          WHERE p.id = $1 AND p.listing_status = 'published'
            AND p.nightly_rate IS NOT NULL AND p.landlord_id <> $2
@@ -2528,6 +2544,7 @@ app.post("/api/properties/:id/stay-requests", requireAuth, async (req, res, next
        INSERT INTO public.stay_requests (property_id, guest_id, check_in, check_out, guests, message)
        SELECT id, $2, $3::date, $4::date, $5, $6 FROM target
        WHERE (target.max_guests IS NULL OR $5 <= target.max_guests)
+         AND ($4::date - $3::date) >= target.min_stay_days
          AND NOT EXISTS (
            SELECT 1 FROM public.property_unavailable_dates u
            WHERE u.property_id = target.id AND u.unavailable_on >= $3::date AND u.unavailable_on < $4::date
@@ -2816,9 +2833,15 @@ ALTER TABLE public.landlord_contact_messages
   ADD CONSTRAINT landlord_contact_messages_status_check
   CHECK (status IN ('new', 'contacted', 'invited_to_apply', 'not_proceeding', 'handled'));`).catch(error => console.error("Landlord contact inbox schema check failed:", error.message));
 
-// Ensure the property Wi-Fi feature column exists on existing installations.
+// Ensure Wi-Fi and minimum-stay features exist on existing installations.
 pool.query(`ALTER TABLE public.properties
-  ADD COLUMN IF NOT EXISTS wifi_available BOOLEAN NOT NULL DEFAULT FALSE;`).catch(error => console.error("Property Wi-Fi schema check failed:", error.message));
+  ADD COLUMN IF NOT EXISTS wifi_available BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE public.properties
+  ADD COLUMN IF NOT EXISTS min_stay_days INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE public.properties
+  DROP CONSTRAINT IF EXISTS properties_min_stay_days_check;
+ALTER TABLE public.properties
+  ADD CONSTRAINT properties_min_stay_days_check CHECK (min_stay_days BETWEEN 1 AND 365);`).catch(error => console.error("Property amenities and stay-duration schema check failed:", error.message));
 
 // Ensure the private administrator audit log exists.
 pool.query(`CREATE TABLE IF NOT EXISTS public.admin_audit_log (
