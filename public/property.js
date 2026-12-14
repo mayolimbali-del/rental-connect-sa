@@ -74,7 +74,7 @@ async function startChat(propertyId, button, notice) {
     notice.hidden = false;
     button.disabled = false;
     button.textContent = original;
-    if (/sign in|authentication|unauthorized|\\b401\\b/i.test(error.message)) {
+    if (/sign in|authentication|unauthorized|\b401\b/i.test(error.message)) {
       pendingChat = { propertyId, button, notice };
       notice.textContent = "Please sign in to contact the Property Partner. After sign-in, we will reopen this property's chat.";
       notice.hidden = false;
