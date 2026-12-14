@@ -2921,7 +2921,7 @@ app.get("/api/guest-chat/room/messages",async(req,res,next)=>{
     const room=await pool.query("SELECT id,status FROM public.guest_chat_rooms WHERE access_token_hash=$1",[guestTokenHash(token)]);
     if(!room.rowCount) return res.status(404).json({success:false,message:"Chat room not found."});
     await pool.query("UPDATE public.guest_chat_messages SET read_at=NOW() WHERE room_id=$1 AND sender_type='property_partner' AND read_at IS NULL",[room.rows[0].id]);
-    const messages=await pool.query("SELECT id,sender_type,body,created_at FROM public.guest_chat_messages WHERE room_id=$1 ORDER BY created_at,id LIMIT 200",[room.rows[0].id]);
+    const messages=await pool.query("SELECT id,sender_type,body,created_at,edited_at,deleted_at FROM public.guest_chat_messages WHERE room_id=$1 ORDER BY created_at,id LIMIT 200",[room.rows[0].id]);
     return res.json({success:true,status:room.rows[0].status,messages:messages.rows});
   } catch(error){next(error);}
 });
@@ -2937,11 +2937,61 @@ app.post("/api/guest-chat/room/messages",async(req,res,next)=>{
     return res.status(201).json({success:true,message:result.rows[0].message});
   } catch(error){next(error);}
 });
+app.patch("/api/guest-chat/room/messages/:messageId",async(req,res,next)=>{
+  noStore(res);
+  try {
+    const token=guestRoomToken(req),messageId=Number(req.params.messageId),body=typeof req.body.body==="string"?req.body.body.trim():"";
+    if(!token) return res.status(401).json({success:false,message:"Private chat link required."});
+    if(!Number.isSafeInteger(messageId)||messageId<1) return res.status(400).json({success:false,message:"Invalid message."});
+    if(!body||body.length>4000) return res.status(400).json({success:false,message:"Messages must contain between 1 and 4,000 characters."});
+    const result=await pool.query("WITH target AS (SELECT id FROM public.guest_chat_rooms WHERE access_token_hash=$1 AND status='open') UPDATE public.guest_chat_messages m SET body=$3,edited_at=NOW() FROM target t WHERE m.id=$2 AND m.room_id=t.id AND m.sender_type='visitor' AND m.deleted_at IS NULL RETURNING m.id,m.sender_type,m.body,m.created_at,m.edited_at,m.deleted_at",[guestTokenHash(token),messageId,body]);
+    if(!result.rowCount) return res.status(404).json({success:false,message:"Message not found or you cannot edit it."});
+    await pool.query("UPDATE public.guest_chat_rooms SET updated_at=NOW() WHERE access_token_hash=$1",[guestTokenHash(token)]);
+    return res.json({success:true,message:result.rows[0]});
+  } catch(error){next(error);}
+});
+app.delete("/api/guest-chat/room/messages/:messageId",async(req,res,next)=>{
+  noStore(res);
+  try {
+    const token=guestRoomToken(req),messageId=Number(req.params.messageId);
+    if(!token) return res.status(401).json({success:false,message:"Private chat link required."});
+    if(!Number.isSafeInteger(messageId)||messageId<1) return res.status(400).json({success:false,message:"Invalid message."});
+    const result=await pool.query("WITH target AS (SELECT id FROM public.guest_chat_rooms WHERE access_token_hash=$1 AND status='open') UPDATE public.guest_chat_messages m SET body='This message was deleted.',deleted_at=NOW() FROM target t WHERE m.id=$2 AND m.room_id=t.id AND m.sender_type='visitor' AND m.deleted_at IS NULL RETURNING m.id,m.sender_type,m.body,m.created_at,m.edited_at,m.deleted_at",[guestTokenHash(token),messageId]);
+    if(!result.rowCount) return res.status(404).json({success:false,message:"Message not found or you cannot delete it."});
+    await pool.query("UPDATE public.guest_chat_rooms SET updated_at=NOW() WHERE access_token_hash=$1",[guestTokenHash(token)]);
+    return res.json({success:true,message:result.rows[0]});
+  } catch(error){next(error);}
+});
 app.get("/api/landlord/guest-chat/rooms",requireAuth,requireLandlord,async(req,res,next)=>{
   noStore(res);
   try {
     const result=await pool.query("SELECT r.id,r.property_title,r.visitor_name,r.created_at,r.updated_at,r.status,(SELECT body FROM public.guest_chat_messages m WHERE m.room_id=r.id ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS last_message,(SELECT created_at FROM public.guest_chat_messages m WHERE m.room_id=r.id ORDER BY m.created_at DESC,m.id DESC LIMIT 1) AS last_message_at,(SELECT COUNT(*)::int FROM public.guest_chat_messages m WHERE m.room_id=r.id AND m.sender_type='visitor' AND m.read_at IS NULL) AS unread_count FROM public.guest_chat_rooms r WHERE r.landlord_id=$1 ORDER BY r.updated_at DESC LIMIT 200",[req.landlord.user_id]);
     return res.json({success:true,rooms:result.rows});
+  } catch(error){next(error);}
+});
+app.patch("/api/landlord/guest-chat/rooms/:id/messages/:messageId",requireAuth,requireLandlord,async(req,res,next)=>{
+  noStore(res);
+  try {
+    if(!isValidUuid(req.params.id)) return res.status(400).json({success:false,message:"Invalid chat room."});
+    const messageId=Number(req.params.messageId),body=typeof req.body.body==="string"?req.body.body.trim():"";
+    if(!Number.isSafeInteger(messageId)||messageId<1) return res.status(400).json({success:false,message:"Invalid message."});
+    if(!body||body.length>4000) return res.status(400).json({success:false,message:"Messages must contain between 1 and 4,000 characters."});
+    const result=await pool.query("UPDATE public.guest_chat_messages m SET body=$4,edited_at=NOW() FROM public.guest_chat_rooms r WHERE m.id=$1 AND m.room_id=r.id AND r.id=$2 AND r.landlord_id=$3 AND r.status='open' AND m.sender_type='property_partner' AND m.deleted_at IS NULL RETURNING m.id,m.sender_type,m.body,m.created_at,m.edited_at,m.deleted_at",[messageId,req.params.id,req.landlord.user_id,body]);
+    if(!result.rowCount) return res.status(404).json({success:false,message:"Message not found or you cannot edit it."});
+    await pool.query("UPDATE public.guest_chat_rooms SET updated_at=NOW() WHERE id=$1 AND landlord_id=$2",[req.params.id,req.landlord.user_id]);
+    return res.json({success:true,message:result.rows[0]});
+  } catch(error){next(error);}
+});
+app.delete("/api/landlord/guest-chat/rooms/:id/messages/:messageId",requireAuth,requireLandlord,async(req,res,next)=>{
+  noStore(res);
+  try {
+    if(!isValidUuid(req.params.id)) return res.status(400).json({success:false,message:"Invalid chat room."});
+    const messageId=Number(req.params.messageId);
+    if(!Number.isSafeInteger(messageId)||messageId<1) return res.status(400).json({success:false,message:"Invalid message."});
+    const result=await pool.query("UPDATE public.guest_chat_messages m SET body='This message was deleted.',deleted_at=NOW() FROM public.guest_chat_rooms r WHERE m.id=$1 AND m.room_id=r.id AND r.id=$2 AND r.landlord_id=$3 AND r.status='open' AND m.sender_type='property_partner' AND m.deleted_at IS NULL RETURNING m.id,m.sender_type,m.body,m.created_at,m.edited_at,m.deleted_at",[messageId,req.params.id,req.landlord.user_id]);
+    if(!result.rowCount) return res.status(404).json({success:false,message:"Message not found or you cannot delete it."});
+    await pool.query("UPDATE public.guest_chat_rooms SET updated_at=NOW() WHERE id=$1 AND landlord_id=$2",[req.params.id,req.landlord.user_id]);
+    return res.json({success:true,message:result.rows[0]});
   } catch(error){next(error);}
 });
 app.get("/api/landlord/guest-chat/rooms/:id/messages",requireAuth,requireLandlord,async(req,res,next)=>{
@@ -2951,7 +3001,7 @@ app.get("/api/landlord/guest-chat/rooms/:id/messages",requireAuth,requireLandlor
     const room=await pool.query("SELECT id,property_title,visitor_name,status FROM public.guest_chat_rooms WHERE id=$1 AND landlord_id=$2",[req.params.id,req.landlord.user_id]);
     if(!room.rowCount) return res.status(404).json({success:false,message:"Chat room not found."});
     await pool.query("UPDATE public.guest_chat_messages SET read_at=NOW() WHERE room_id=$1 AND sender_type='visitor' AND read_at IS NULL",[req.params.id]);
-    const messages=await pool.query("SELECT id,sender_type,body,created_at FROM public.guest_chat_messages WHERE room_id=$1 ORDER BY created_at,id LIMIT 200",[req.params.id]);
+    const messages=await pool.query("SELECT id,sender_type,body,created_at,edited_at,deleted_at FROM public.guest_chat_messages WHERE room_id=$1 ORDER BY created_at,id LIMIT 200",[req.params.id]);
     return res.json({success:true,room:room.rows[0],messages:messages.rows});
   } catch(error){next(error);}
 });
